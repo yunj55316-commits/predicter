@@ -33,7 +33,7 @@ export default async function ScannerPage() {
       <PageTitle kicker="Odds scanner" title="Their odds vs our odds" sub="Every upcoming price checked against our probability. Edge = our chance × best odds − 1. A positive edge means we think the price is generous, not that the bet will win." />
       {s.bets > 0 && (
         <p className="mb-2 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-2 text-sm text-rose-200">
-          ⚠️ Read first: backing our 1X2 value picks this season would have returned <b>{(s.roi * 100).toFixed(1)}%</b> over {s.bets} bets.
+          Read first: backing our 1X2 value picks this season would have returned <b>{(s.roi * 100).toFixed(1)}%</b> over {s.bets} bets.
           A positive edge shows where we disagree with the price. It has not been a way to make money. Over/under picks are not backtested.
         </p>
       )}

@@ -2,9 +2,14 @@ import type { Analysis, Prediction } from "@/lib/data";
 import { headToHead, teamStats } from "@/lib/data";
 import { BOOKS, bestPrice, countryOf, MARKET_LABEL, oddsFor, type Market } from "@/lib/model";
 import { reasoning } from "@/lib/reasoning";
-import { Bars, Compare, Donut, Heatmap, Lines, Radar } from "./charts";
+import { ENGINES } from "@/lib/engines";
+import { markets } from "@/lib/sim";
+import { Bars, Donut, Heatmap, Lines, Radar } from "./charts";
+import { Icon } from "./icons";
+import { MatchSim } from "./three/MatchSim";
+import { ScoreCity } from "./three/ScoreCity";
 import { Thinking } from "./live";
-import { Crest, Form, Panel, pct } from "./ui";
+import { Compare, Crest, Form, Panel, ProbBar, Title, pct } from "./ui";
 
 const MARKETS: Market[] = ["H", "D", "A", "O", "U"];
 
@@ -41,11 +46,17 @@ export function MatchAnalysis({ a, p }: { a: Analysis; p: Prediction }) {
         }))
       : [];
 
+  const mk = markets(p.matrix, p.lambdas[0], p.lambdas[1], home, away);
+
   return (
     <div className="space-y-4">
+      <Panel title={<Title icon="play">Match simulator</Title>} sub="3D playback of one outcome drawn from the predicted score chances. It is an illustration, not a forecast of the exact events.">
+        <MatchSim home={home} away={away} matrix={p.matrix} lambdas={p.lambdas} />
+      </Panel>
+
       <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
-        <Panel title="Our call" sub="Model blended with the market">
-          <Donut h={p.ours.H} d={p.ours.D} a={p.ours.A} label={pickName} value={p.confidence} />
+        <Panel title={<Title icon="target">Our call</Title>} sub="All engines blended">
+          <Donut h={p.ours.H} d={p.ours.D} a={p.ours.A} names={[`${home} win`, "Draw", `${away} win`]} label={pickName} value={p.confidence} />
           <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
             <div className="rounded-xl bg-emerald-400/10 p-2 text-emerald-300"><b className="block text-lg">{pct(p.ours.H)}</b>{home}</div>
             <div className="rounded-xl bg-white/5 p-2 text-slate-300"><b className="block text-lg">{pct(p.ours.D)}</b>Draw</div>
@@ -57,9 +68,67 @@ export function MatchAnalysis({ a, p }: { a: Analysis; p: Prediction }) {
             <div className="rounded-xl bg-white/5 p-2"><b className="block text-lg text-white">{pct(p.ours.btts)}</b>Both score</div>
           </div>
         </Panel>
-        <Panel title="🧠 Model thinking" sub="How we got to the pick, step by step">
+        <Panel title={<Title icon="cpu">Model thinking</Title>} sub="How we got to the pick, step by step">
           <Thinking steps={reasoning(a, p)} />
         </Panel>
+      </div>
+
+      <Panel title={<Title icon="cpu">Engine room</Title>} sub={`${Math.round(p.agreement * 100)}% of engines agree with the pick. The percentage on each row is how much that engine counts in the blend.`}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {ENGINES.map((e, i) => {
+            const v = p.engines[e.id];
+            return (
+              <div key={e.id} className="rise spot rounded-xl border border-white/10 bg-white/5 p-3" style={{ animationDelay: `${i * 0.08}s` }}>
+                <div className="flex items-center justify-between gap-2 text-sm font-bold">
+                  <span style={{ color: e.color }}>● {e.name}</span>
+                  <span className="text-xs text-slate-400">{v ? `weight ${pct(a.weights[e.id])}` : "no prices"}</span>
+                </div>
+                <p className="mb-2 mt-1 min-h-8 text-xs text-slate-500">{e.desc}</p>
+                {v ? <ProbBar h={v.H} d={v.D} a={v.A} /> : <p className="text-xs text-slate-500">Left out of this blend.</p>}
+              </div>
+            );
+          })}
+          <div className="rise rounded-xl border border-emerald-400/40 bg-emerald-400/10 p-3">
+            <p className="flex items-center gap-2 text-sm font-black text-white"><Icon name="spark" /> Final blend</p>
+            <p className="mb-2 mt-1 min-h-8 text-xs text-slate-400">Expected goals {p.lambdas[0].toFixed(2)} – {p.lambdas[1].toFixed(2)}</p>
+            <ProbBar h={p.ours.H} d={p.ours.D} a={p.ours.A} />
+          </div>
+        </div>
+      </Panel>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel title={<Title icon="flame">Goal lines</Title>} sub="Chance of going over each total">
+          {mk.goals.map((g) => (
+            <div key={g.line} className="mb-3 text-sm tabular-nums">
+              <div className="flex justify-between"><span className="text-slate-400">Over {g.line}</span><b>{pct(g.over)}</b></div>
+              <div className="mt-1 h-1.5 rounded-full bg-slate-800"><div className="grow h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300" style={{ width: pct(g.over, 1) }} /></div>
+              <p className="text-[11px] text-slate-500">Fair odds: over {(1 / g.over).toFixed(2)} · under {(1 / (1 - g.over)).toFixed(2)}</p>
+            </div>
+          ))}
+        </Panel>
+        <Panel title={<Title icon="target">More markets</Title>} sub="Fair odds, no bookmaker margin">
+          {[...mk.doubleChance, ...mk.extras].map((x) => (
+            <div key={x.label} className="flex justify-between gap-2 border-t border-white/5 py-1.5 text-sm tabular-nums">
+              <span className="truncate text-slate-400">{x.label}</span>
+              <span className="shrink-0"><b>{pct(x.p)}</b> <span className="text-xs text-amber-300">{(1 / x.p).toFixed(2)}</span></span>
+            </div>
+          ))}
+        </Panel>
+        <div className="grid content-start gap-4">
+          <Panel title={<Title icon="trophy">Top correct scores</Title>}>
+            <div className="grid grid-cols-4 gap-2 text-center">
+              {mk.scores.map((x, i) => (
+                <div key={x.score} className={`rise rounded-xl p-2 ${i ? "bg-white/5" : "bg-amber-400/15 ring-1 ring-amber-300/50"}`} style={{ animationDelay: `${i * 0.05}s` }}>
+                  <b className="block text-white">{x.score}</b>
+                  <span className="text-xs text-slate-400">{pct(x.p, 1)}</span>
+                </div>
+              ))}
+            </div>
+          </Panel>
+          <Panel title={<Title icon="clock">Half-time result</Title>}>
+            <ProbBar h={mk.halfTime.H} d={mk.halfTime.D} a={mk.halfTime.A} />
+          </Panel>
+        </div>
       </div>
 
       <Panel title="Odds: theirs vs ours" sub="Green is the best bookmaker price (exchange prices are excluded because they carry commission). 'Our odds' is the fair price with no margin.">
@@ -114,10 +183,16 @@ export function MatchAnalysis({ a, p }: { a: Analysis; p: Prediction }) {
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Exact score chart"><Heatmap matrix={p.score.matrix} home={home} away={away} /></Panel>
+        <div className="grid min-w-0 content-start gap-4">
+          <Panel title="Score skyline" sub="Taller tower, more likely score"><ScoreCity matrix={p.matrix} home={home} away={away} /></Panel>
+          <Panel title="Exact score chart"><Heatmap matrix={p.matrix} home={home} away={away} /></Panel>
+        </div>
         <div className="grid min-w-0 gap-4">
           <Panel title="Total goals chance">
-            <Bars data={p.score.totals.map((v, i) => ({ label: i === 6 ? "6+" : String(i), value: v }))} />
+            <Bars data={Array.from({ length: 7 }, (_, n) => ({
+              label: n === 6 ? "6+" : String(n),
+              value: p.matrix.reduce((s, r, i) => s + r.reduce((t, v, j) => t + ((n === 6 ? i + j >= 6 : i + j === n) ? v : 0), 0), 0),
+            }))} />
           </Panel>
           <Panel title="Team shape" sub="Each axis scaled to the stronger side">
             <Radar axes={["Attack", "Defence", "Points", "On target", "Corners", "Clean sheets"]} a={axes.map((x) => x[0])} b={axes.map((x) => x[1])} aName={home} bName={away} />

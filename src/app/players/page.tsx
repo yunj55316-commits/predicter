@@ -11,7 +11,7 @@ export default async function PlayersPage() {
       {a.players.length ? (
         <div className="space-y-4">
           <PlayersTable players={a.players} />
-          <Panel title="🏥 Injury & suspension watch">
+          <Panel title="Injury & suspension watch">
             <div className="grid gap-2 sm:grid-cols-2">
               {out.map((p) => (
                 <div key={p.photo} className="rounded-xl bg-rose-400/5 px-3 py-2 text-sm">

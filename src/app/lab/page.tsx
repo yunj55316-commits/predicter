@@ -20,7 +20,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
           <LabForm key={`${league}${home}${away}`} teams={teams} league={league} home={home} away={away} />
           <MatchAnalysis
             key={`${home}-${away}`} a={a}
-            p={predictPair(a.fits.get(league)!, { id: "lab", league, home, away, kickoff: new Date(), referee: null, odds: {} })}
+            p={predictPair(a, { id: "lab", league, home, away, kickoff: new Date(), referee: null, odds: {} })}
           />
         </>
       ) : <Empty text="No team data yet." />}

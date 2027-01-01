@@ -1,5 +1,5 @@
 import { headToHead, teamStats, type Analysis, type Prediction } from "./data";
-import { MARKET_LABEL, MODEL_WEIGHT } from "./model";
+import { MARKET_LABEL } from "./model";
 
 export type Thought = { icon: string; title: string; text: string };
 
@@ -23,12 +23,12 @@ export function reasoning(a: Analysis, p: Prediction): Thought[] {
   const out: Thought[] = [];
 
   out.push({
-    icon: "📈",
+    icon: "form",
     title: "Recent form",
     text: `${home} have taken ${points(h.form)} points from their last ${h.form.length} (${h.form.join("") || "no data"}). ${away} have taken ${points(w.form)} from ${w.form.length} (${w.form.join("") || "no data"}).`,
   });
   out.push({
-    icon: "⚔️",
+    icon: "swords",
     title: "Attack vs defence",
     text: `${home}'s attack is ${rel(hs.att)} and their defence is ${rel(hs.def, true)}. ${away}'s attack is ${rel(as.att)} and their defence is ${rel(as.def, true)}.`,
   });
@@ -40,7 +40,7 @@ export function reasoning(a: Analysis, p: Prediction): Thought[] {
       return `${name} are scoring in line with their chances`;
     };
     out.push({
-      icon: "🎯",
+      icon: "target",
       title: "Chance quality (xG)",
       text: `${home} create ${h.xgf.toFixed(2)} xG and allow ${h.xga!.toFixed(2)} per game; ${away} ${w.xgf.toFixed(2)} and ${w.xga!.toFixed(2)}. ${luck(home, h.gf / h.p, h.xgf)}; ${luck(away, w.gf / w.p, w.xgf)}.`,
     });
@@ -52,7 +52,7 @@ export function reasoning(a: Analysis, p: Prediction): Thought[] {
       if (m.hg !== m.ag) (m.hg > m.ag ? m.home : m.away) === home ? hw++ : aw++;
     }
     out.push({
-      icon: "🤝",
+      icon: "handshake",
       title: "Head to head",
       text: `League meetings on record: ${h2h.length}. ${home} wins: ${hw}. ${away} wins: ${aw}. Draws: ${h2h.length - hw - aw}.`,
     });
@@ -63,7 +63,7 @@ export function reasoning(a: Analysis, p: Prediction): Thought[] {
       .sort((x, y) => y.minutes - x.minutes)
       .slice(0, 5);
     out.push({
-      icon: "🏥",
+      icon: "medical",
       title: "Injuries & suspensions",
       text: missing.length
         ? `Doubts among regulars: ${missing.map((x) => `${x.name} (${x.team})`).join(", ")}. Shown for context — the goal model does not adjust for individual absences.`
@@ -71,21 +71,21 @@ export function reasoning(a: Analysis, p: Prediction): Thought[] {
     });
   }
   out.push({
-    icon: "🧮",
+    icon: "calc",
     title: "Goal simulation",
-    text: `Expected goals ${p.score.lh.toFixed(2)} – ${p.score.la.toFixed(2)}. Across every scoreline the model gives ${home} ${pct(p.score.probs.H)}, draw ${pct(p.score.probs.D)}, ${away} ${pct(p.score.probs.A)}. Most likely single score: ${p.likely}.`,
+    text: `Expected goals ${p.score.lh.toFixed(2)} – ${p.score.la.toFixed(2)}. Across every scoreline the model gives ${home} ${pct(p.score.probs.H)}, draw ${pct(p.score.probs.D)}, ${away} ${pct(p.score.probs.A)}. Most likely single score after blending: ${p.likely}.`,
   });
   if (p.market.H !== undefined) {
     const gap = p.score.probs[p.pick] - p.market[p.pick]!;
     out.push({
-      icon: "🏦",
+      icon: "bank",
       title: "Checking the bookmakers",
-      text: `The market says ${pct(p.market.H)} / ${pct(p.market.D!)} / ${pct(p.market.A!)}. ${Math.abs(gap) < 0.04 ? "My model largely agrees." : gap > 0 ? `My model is more bullish than the market on the ${MARKET_LABEL[p.pick].toLowerCase()}.` : `The market is keener than my model on the ${MARKET_LABEL[p.pick].toLowerCase()}.`} Our final odds weight the model ${pct(MODEL_WEIGHT)} and the market ${pct(1 - MODEL_WEIGHT)}.`,
+      text: `The market says ${pct(p.market.H)} / ${pct(p.market.D!)} / ${pct(p.market.A!)}. ${Math.abs(gap) < 0.04 ? "My model largely agrees." : gap > 0 ? `My model is more bullish than the market on the ${MARKET_LABEL[p.pick].toLowerCase()}.` : `The market is keener than my model on the ${MARKET_LABEL[p.pick].toLowerCase()}.`} The engines are then blended using weights learned from past results, with the market at ${pct(a.weights.market)}.`,
     });
   }
   const who = p.pick === "H" ? `${home} to win` : p.pick === "A" ? `${away} to win` : "a draw";
   out.push({
-    icon: "✅",
+    icon: "check",
     title: "Verdict",
     text: `My pick is ${who} at ${pct(p.confidence)}, so it fails about ${pct(1 - p.confidence)} of the time. ${p.best ? `Best value on the board: ${MARKET_LABEL[p.best.market]} at ${p.best.odds.toFixed(2)} (edge +${(p.best.edge * 100).toFixed(1)}%), though gaps like this have lost money in our backtest.` : "No price here beats our odds by enough to call it value."}`,
   });

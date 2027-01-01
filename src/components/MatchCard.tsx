@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Prediction } from "@/lib/data";
 import { LEAGUE_MAP } from "@/lib/leagues";
 import { MARKET_LABEL } from "@/lib/model";
+import { Icon } from "./icons";
 import { Countdown, LocalTime } from "./live";
 import { Crest, pct, ProbBar } from "./ui";
 
@@ -52,17 +53,17 @@ export function MatchCard({ m, delay = 0 }: { m: CardData; delay?: number }) {
   const tag = confidenceTag(m.confidence);
   const winner = m.pick === "H" ? `${m.home} win` : m.pick === "A" ? `${m.away} win` : "Draw";
   return (
-    <Link href={`/match/${m.id}`} className="card lift rise block p-4" style={{ animationDelay: `${delay}s` }}>
+    <Link href={`/match/${m.id}`} className="card lift spot rise block p-4" style={{ animationDelay: `${delay}s` }}>
       <div className="flex justify-between gap-2 text-xs text-slate-400">
         <span className="truncate">{league.flag} {league.name}</span>
-        <span className="shrink-0 font-semibold text-emerald-300">⏱ <Countdown iso={m.kickoff} /></span>
+        <span className="shrink-0 font-semibold text-emerald-300"><Icon name="clock" size={13} /> <Countdown iso={m.kickoff} /></span>
       </div>
       <div className="my-3 space-y-2">
         {([[m.home, "H"], [m.away, "A"]] as const).map(([team, side]) => (
           <div key={side} className="flex items-center gap-3">
             <Crest name={team} size={32} />
             <span className={`truncate ${m.pick === side ? "font-black text-white" : "text-slate-300"}`}>{team}</span>
-            {m.pick === side && <span className="ml-auto text-xs text-emerald-400">◀ pick</span>}
+            {m.pick === side && <span className="ml-auto inline-flex items-center gap-1 text-xs text-emerald-400"><Icon name="check" size={13} /> pick</span>}
           </div>
         ))}
       </div>
@@ -77,7 +78,7 @@ export function MatchCard({ m, delay = 0 }: { m: CardData; delay?: number }) {
       </div>
       {m.valueText && (
         <p className="mt-2 truncate rounded-lg bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-300">
-          💰 Value: {m.valueText} (+{((m.edge ?? 0) * 100).toFixed(1)}%)
+          <Icon name="coin" size={13} /> Value: {m.valueText} (+{((m.edge ?? 0) * 100).toFixed(1)}%)
         </p>
       )}
     </Link>

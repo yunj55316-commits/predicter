@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "./icons";
 
 export const pct = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
 
@@ -62,7 +63,7 @@ export function Form({ form }: { form: ("W" | "D" | "L")[] }) {
 
 export function Panel({
   title, sub, children, className = "",
-}: { title?: string; sub?: string; children: ReactNode; className?: string }) {
+}: { title?: ReactNode; sub?: string; children: ReactNode; className?: string }) {
   return (
     <section className={`card rise min-w-0 p-5 ${className}`}>
       {title && <h2 className="text-lg font-bold text-white">{title}</h2>}
@@ -84,4 +85,37 @@ export function PageTitle({ kicker, title, sub }: { kicker: string; title: strin
 
 export function Empty({ text }: { text: string }) {
   return <div className="card p-10 text-center text-slate-400">{text}</div>;
+}
+
+export function Compare({ label, a, b, fmt = (v: number) => v.toFixed(1) }: {
+  label: string; a: number; b: number; fmt?: (v: number) => string;
+}) {
+  const t = a + b || 1;
+  return (
+    <div className="mb-3">
+      <div className="flex justify-between text-sm tabular-nums">
+        <b className="text-emerald-300">{fmt(a)}</b>
+        <span className="text-slate-400">{label}</span>
+        <b className="text-indigo-300">{fmt(b)}</b>
+      </div>
+      <div className="mt-1 flex h-1.5 gap-1">
+        <div className="flex flex-1 justify-end rounded-full bg-slate-800">
+          <div className="grow rounded-full bg-emerald-400" style={{ width: pct(a / t, 1), transformOrigin: "right" }} />
+        </div>
+        <div className="flex-1 rounded-full bg-slate-800">
+          <div className="grow h-full rounded-full bg-indigo-400" style={{ width: pct(b / t, 1) }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Splits an icon name off a title, used by panels. */
+export function Title({ icon, children }: { icon: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className="icon-badge"><Icon name={icon} size={16} /></span>
+      {children}
+    </span>
+  );
 }

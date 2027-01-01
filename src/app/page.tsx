@@ -1,7 +1,10 @@
 import Link from "next/link";
-import { CountUp, RefreshButton, LocalTime } from "@/components/live";
+import { CountUp, Countdown, RefreshButton, LocalTime } from "@/components/live";
+import { Icon } from "@/components/icons";
+import { HeroStadium } from "@/components/three/HeroStadium";
+import { Intro } from "@/components/three/Intro";
 import { MatchCard, toCard } from "@/components/MatchCard";
-import { Empty, pct } from "@/components/ui";
+import { Crest, Empty, Title, pct } from "@/components/ui";
 import { getAnalysis } from "@/lib/data";
 import { summarise } from "@/lib/summary";
 
@@ -22,26 +25,49 @@ export default async function HomePage() {
   ];
   return (
     <div className="space-y-10">
-      <section className="rise relative overflow-hidden rounded-3xl border border-white/10">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/images/stadium.jpg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-50" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#060a14] via-[#060a14]/80 to-transparent" />
-        <div className="relative p-6 sm:p-12">
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">
+      <section className="hero relative overflow-hidden rounded-3xl border border-white/10">
+        <HeroStadium />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/35 to-transparent sm:bg-gradient-to-r" />
+        <div className="pointer-events-none relative flex min-h-[30rem] flex-col justify-end p-6 sm:min-h-[34rem] sm:justify-center sm:p-12">
+          <p className="rise flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> Match intelligence
           </p>
-          <h1 className="mt-3 max-w-xl text-4xl font-black leading-tight text-white sm:text-6xl">
-            Know the game before kick-off.
+          <h1 className="rise mt-3 max-w-xl text-4xl font-black leading-tight text-white sm:text-6xl" style={{ animationDelay: ".1s" }}>
+            Know the game <span className="text-gradient">before kick-off.</span>
           </h1>
-          <p className="mt-3 max-w-lg text-slate-300">
-            Our odds against the bookmakers&apos;, the reasoning behind every pick, and a record that shows the losses too.
+          <p className="rise mt-3 max-w-lg text-slate-300" style={{ animationDelay: ".2s" }}>
+            Five prediction engines, a 3D match simulator, our odds against the bookmakers&apos; and a record that shows the losses too.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/matches" className="rounded-full bg-emerald-400 px-5 py-2.5 font-black text-slate-950 transition hover:scale-105">See predictions</Link>
-            <Link href="/scanner" className="rounded-full border border-white/20 px-5 py-2.5 font-bold text-white transition hover:bg-white/10">Scan the odds</Link>
+          <div className="rise pointer-events-auto mt-6 flex flex-wrap gap-3" style={{ animationDelay: ".3s" }}>
+            <Link href="/matches" className="btn-primary">See predictions <Icon name="arrow" /></Link>
+            <Link href="/scanner" className="btn-ghost"><Icon name="scan" /> Scan the odds</Link>
+            <Intro captions={[
+              `${a.matches.length.toLocaleString("en-GB")} results analysed`,
+              "Five engines. One call.",
+              `${preds.length} matches on the board`,
+              "Know the game before kick-off",
+            ]} />
           </div>
         </div>
       </section>
+
+      {banker[0] && (
+        <Link href={`/match/${banker[0].fixture.id}`} className="card spot lift glow-border grid items-center gap-4 p-5 sm:grid-cols-[auto_1fr_auto]">
+          <span className="flex items-center gap-2">
+            <Crest name={banker[0].fixture.home} size={52} />
+            <b className="text-slate-500">VS</b>
+            <Crest name={banker[0].fixture.away} size={52} />
+          </span>
+          <span>
+            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-amber-300"><Icon name="spark" size={13} /> Pick of the board</span>
+            <b className="block text-xl text-white">{banker[0].fixture.home} v {banker[0].fixture.away}</b>
+            <span className="text-sm text-slate-400">
+              {banker[0].pick === "H" ? `${banker[0].fixture.home} to win` : banker[0].pick === "A" ? `${banker[0].fixture.away} to win` : "Draw"} · <Countdown iso={banker[0].fixture.kickoff.toISOString()} />
+            </span>
+          </span>
+          <span className="btn-primary justify-center"><Icon name="play" /> {pct(banker[0].confidence)} · Watch it simulated</span>
+        </Link>
+      )}
 
       {preds.length > 0 && (
         <div className="overflow-hidden rounded-full border border-white/10 bg-white/5 py-2" aria-label="Upcoming matches">
@@ -62,7 +88,7 @@ export default async function HomePage() {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((x, i) => (
-          <div key={x.label} className="card lift rise p-5" style={{ animationDelay: `${i * 0.1}s` }}>
+          <div key={x.label} className="card spot lift rise p-5" style={{ animationDelay: `${i * 0.1}s` }}>
             <p className="text-3xl font-black tabular-nums text-white sm:text-4xl"><CountUp to={x.v} suffix={x.suffix} decimals={x.dec} /></p>
             <p className="mt-1 text-xs text-slate-400">{x.label}</p>
           </div>
@@ -79,11 +105,11 @@ export default async function HomePage() {
       {!preds.length && <Empty text="No upcoming fixtures are published right now, or the data source could not be reached. Try Refresh data." />}
 
       {[
-        { title: "🔥 Strongest picks", sub: "Highest win probability", list: banker },
-        { title: "💰 Best value", sub: `Biggest gaps between price and our odds. Warning: 1X2 gaps like these returned ${(s.roi * 100).toFixed(1)}% in this season's backtest.`, list: value },
-        { title: "⏱ Kicking off next", sub: "Live countdowns", list: next },
+        { title: <Title icon="flame">Strongest picks</Title>, key: "strong", sub: "Highest win probability", list: banker },
+        { title: <Title icon="coin">Best value</Title>, key: "value", sub: `Biggest gaps between price and our odds. Warning: 1X2 gaps like these returned ${(s.roi * 100).toFixed(1)}% in this season's backtest.`, list: value },
+        { title: <Title icon="clock">Kicking off next</Title>, key: "next", sub: "Live countdowns", list: next },
       ].map((sec) => sec.list.length > 0 && (
-        <section key={sec.title}>
+        <section key={sec.key}>
           <div className="mb-3 flex items-end justify-between">
             <div>
               <h2 className="text-xl font-black text-white">{sec.title}</h2>

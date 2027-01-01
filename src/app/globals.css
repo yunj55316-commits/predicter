@@ -122,6 +122,123 @@ input {
   font-size: 0.875rem;
 }
 
+/* ---- motion and polish ---- */
+@keyframes slam { from { opacity: 0; transform: scale(2.6); filter: blur(12px); } 60% { opacity: 1; transform: scale(0.94); filter: blur(0); } }
+@keyframes slideL { from { opacity: 0; transform: translateX(-120%) rotate(-14deg); } }
+@keyframes slideR { from { opacity: 0; transform: translateX(120%) rotate(14deg); } }
+@keyframes caption { from { opacity: 0; letter-spacing: 0.6em; filter: blur(8px); } }
+@keyframes flash { from { background: rgba(255,255,255,0.85); } to { background: rgba(255,255,255,0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shine { to { background-position: 200% center; } }
+@keyframes sweep { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(320%) skewX(-20deg); } }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.2); } }
+@keyframes ring { from { opacity: 0; stroke-width: 0; } }
+
+.page-in { animation: rise 0.5s ease backwards; }
+.slam { animation: slam 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.slide-l { animation: slideL 0.8s cubic-bezier(0.2, 0.9, 0.2, 1.1) both; }
+.slide-r { animation: slideR 0.8s cubic-bezier(0.2, 0.9, 0.2, 1.1) both; }
+.caption { animation: caption 0.9s ease both; text-shadow: 0 0 30px #000; }
+.goal-flash { animation: flash 0.9s ease-out both; }
+.reveal { animation: wipe 1.6s ease both; }
+.pop { transform-origin: 150px 125px; animation: pop 0.9s cubic-bezier(0.2, 0.9, 0.2, 1.2) backwards; }
+.ring-in { animation: ring 1s ease backwards; }
+.spin-slow { transform-origin: center; animation: spin 30s linear infinite; }
+
+.text-gradient {
+  background: linear-gradient(90deg, #34d399, #67e8f9, #a5b4fc, #34d399);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shine 5s linear infinite;
+}
+
+/* view() timelines let panels rise as they scroll into view where supported */
+@supports (animation-timeline: view()) {
+  main .card.rise:not(a) {
+    animation-timeline: view();
+    animation-range: entry 0% entry 140px;
+    animation-delay: 0s !important;
+  }
+}
+
+.spot { position: relative; isolation: isolate; }
+.spot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(260px circle at var(--mx, -300px) var(--my, -300px), rgba(52, 211, 153, 0.16), transparent 70%);
+}
+
+.glow-border { border-color: rgba(52, 211, 153, 0.35); box-shadow: 0 0 50px -20px rgba(52, 211, 153, 0.6); }
+.versus-beam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  animation: sweep 3.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.icon-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 0.65rem;
+  color: #6ee7b7;
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.22), rgba(99, 102, 241, 0.22));
+  border: 1px solid rgba(52, 211, 153, 0.3);
+}
+
+.btn-primary, .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.6rem 1.2rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.btn-primary { background: linear-gradient(90deg, #34d399, #67e8f9); color: #020617; box-shadow: 0 8px 30px -10px #34d399; }
+.btn-ghost { border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; background: rgba(6, 10, 20, 0.5); }
+.btn-primary:hover, .btn-ghost:hover { transform: translateY(-2px) scale(1.03); }
+.btn-ghost:hover { background: rgba(255, 255, 255, 0.12); }
+.btn-ghost:disabled { opacity: 0.4; }
+.chip { border-radius: 999px; padding: 0.3rem 0.8rem; font-size: 0.75rem; font-weight: 700; background: rgba(255, 255, 255, 0.06); color: #cbd5e1; transition: background 0.2s; }
+.chip:hover { background: rgba(255, 255, 255, 0.16); }
+.chip-on, .chip-on:hover { background: #34d399; color: #020617; }
+
+.progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 40;
+  transform-origin: left;
+  transform: scaleX(var(--scroll, 0));
+  background: linear-gradient(90deg, #34d399, #67e8f9, #818cf8);
+}
+.cursor-glow {
+  position: fixed;
+  z-index: -1;
+  width: 520px;
+  height: 520px;
+  left: calc(var(--px, -600px) - 260px);
+  top: calc(var(--py, -600px) - 260px);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(103, 232, 249, 0.09), transparent 65%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -13,6 +13,8 @@ export async function GET() {
       likelyScore: p.likely,
       pick: p.pick,
       value: p.best,
+      engines: p.engines,
+      agreement: p.agreement,
     })),
   });
 }

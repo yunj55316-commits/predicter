@@ -3,9 +3,14 @@ import { fixtures, matches } from "@/db/schema";
 import { after, connection } from "next/server";
 import { LEAGUE_MAP } from "./leagues";
 import {
-  blend, countryOf, eloRatings, fitLeague, marketProbs, outcome, previousTiers, scoreModel, topOutcome,
-  valueBets, VALUE_EDGE, type LeagueFit, type Match, type Probs, type ScoreModel, type Value,
+  blend, countryOf, fitLeague, marketProbs, outcome, previousTiers, scoreModel, topOutcome,
+  valueBets, VALUE_EDGE, type eloRatings, type LeagueFit, type Match, type Probs, type ScoreModel, type Value,
 } from "./model";
+import {
+  combine, ENGINES, eloProbs, formProbs, learnWeights, PRIOR_WEIGHTS, scoreEngine, shotsHistory, teamKey, walkRatings,
+  type EngineProbs, type EngineScore, type FormState, type Sample, type Weights,
+} from "./engines";
+import { calibrate, fitLambdas, type Three } from "./sim";
 import { getMeta, seasonCodes, syncAll, type Player, type SyncInfo } from "./sync";
 
 export type Fixture = typeof fixtures.$inferSelect;
@@ -20,6 +25,13 @@ export type Prediction = {
   values: Value[];
   best: Value | null;
   likely: string;
+  engines: EngineProbs;
+  /** Share of available engines that agree with the final pick. */
+  agreement: number;
+  /** Score matrix adjusted to match the final probabilities. */
+  matrix: number[][];
+  /** Expected goals adjusted to match the final probabilities. */
+  lambdas: [number, number];
 };
 
 export type Settled = {
@@ -36,6 +48,7 @@ export type Settled = {
   fav: boolean | null;
   value: { market: string; odds: number; profit: number } | null;
   brier: number;
+  p: Three;
 };
 
 export type Analysis = {
@@ -47,32 +60,64 @@ export type Analysis = {
   predictions: Prediction[];
   settled: Settled[];
   players: Player[];
+  shotFits: Map<string, LeagueFit>;
+  form: Map<string, FormState>;
+  weights: Weights;
+  scores: EngineScore[];
 };
 
-export function predictPair(fit: LeagueFit, fixture: Fixture): Prediction {
-  const score = scoreModel(fit, fixture.home, fixture.away);
+type Context = Pick<Analysis, "fits" | "shotFits" | "elo" | "form" | "weights">;
+
+export function predictPair(ctx: Context, fixture: Fixture): Prediction {
+  const { league, home, away } = fixture;
+  const score = scoreModel(ctx.fits.get(league)!, home, away);
+  const shots = scoreModel(ctx.shotFits.get(league)!, home, away).probs;
   const market = marketProbs(fixture.odds);
-  const ours = blend(score.probs, market);
+  const hk = teamKey(league, home);
+  const ak = teamKey(league, away);
+  const engines: EngineProbs = {
+    market: market.H === undefined ? undefined : { H: market.H, D: market.D!, A: market.A! },
+    goals: three(score.probs),
+    shots: three(shots),
+    elo: eloProbs(ctx.elo.rating.get(hk) ?? 1500, ctx.elo.rating.get(ak) ?? 1500),
+    form: formProbs(ctx.form.get(hk) ?? [], ctx.form.get(ak) ?? []),
+  };
+  const result = combine(engines, ctx.weights);
+  const ou = blend(score.probs, market);
+  const matrix = calibrate(score.matrix, result, ou.O);
+  const btts = matrix.reduce((s, r, i) => s + r.reduce((t, v, j) => t + (i && j ? v : 0), 0), 0);
+  const ours: Probs = { ...result, O: ou.O, U: ou.U, btts };
   const values = valueBets(ours, fixture.odds);
   const pick = topOutcome(ours);
   let bi = 0, bj = 0;
-  score.matrix.forEach((row, i) =>
+  matrix.forEach((row, i) =>
     row.forEach((v, j) => {
-      if (v > score.matrix[bi][bj]) [bi, bj] = [i, j];
+      if (v > matrix[bi][bj]) [bi, bj] = [i, j];
     }),
   );
+  const views = ENGINES.map((e) => engines[e.id]).filter((x): x is Three => !!x);
   return {
     fixture, score, market, ours, pick,
     confidence: ours[pick],
     values,
     best: values.find((v) => v.edge >= VALUE_EDGE && v.odds <= 8) ?? null,
     likely: `${bi}-${bj}`,
+    engines,
+    agreement: views.filter((v) => topOutcome({ ...ours, ...v }) === pick).length / views.length,
+    matrix,
+    lambdas: fitLambdas(result, score.lh, score.la),
   };
 }
 
-/** Walk-forward test: every match is predicted using only results from earlier weeks. */
-function backtest(all: Match[], season: string, prevTier: Map<string, number>): Settled[] {
-  const out: Settled[] = [];
+const three = (p: Probs): Three => ({ H: p.H, D: p.D, A: p.A });
+
+/**
+ * Walk-forward test: every match is predicted using only results from earlier weeks, and the
+ * engine weights used for a week are learned only from the weeks before it.
+ */
+function backtest(all: Match[], season: string, prevTier: Map<string, number>, ratings: ReturnType<typeof walkRatings>) {
+  type Row = { m: Match; week: number; engines: EngineProbs; model: Probs; market: Partial<Probs> };
+  const rowsOut: Row[] = [];
   const byLeague = Map.groupBy(all, (m) => m.league);
   for (const [league, rows] of byLeague) {
     rows.sort((a, b) => a.date.localeCompare(b.date));
@@ -82,31 +127,64 @@ function backtest(all: Match[], season: string, prevTier: Map<string, number>): 
       const cutoff = (w * 7 - 3) * 86_400_000;
       const history = rows.filter((m) => Date.parse(m.date) < cutoff);
       if (history.length < 40) continue;
-      const fit = fitLeague(league, history, cutoff, prevTier, group.flatMap((m) => [m.home, m.away]));
+      const names = group.flatMap((m) => [m.home, m.away]);
+      const fit = fitLeague(league, history, cutoff, prevTier, names);
+      const shotFit = fitLeague(league, shotsHistory(history), cutoff, prevTier, names);
       for (const m of group) {
         const model = scoreModel(fit, m.home, m.away).probs;
         const market = marketProbs(m.odds);
-        const ours = blend(model, market);
-        const pick = topOutcome(ours);
-        const result = outcome(m.hg, m.ag);
-        const v = valueBets(ours, m.odds).find(
-          (x) => x.edge >= VALUE_EDGE && x.odds <= 8 && x.market !== "O" && x.market !== "U",
-        );
-        const favourite =
-          market.H === undefined ? null : topOutcome({ ...model, H: market.H, D: market.D!, A: market.A! });
-        out.push({
-          id: m.id, league, date: m.date, home: m.home, away: m.away, hg: m.hg, ag: m.ag,
-          pick,
-          prob: ours[pick],
-          win: pick === result,
-          fav: favourite === null ? null : favourite === result,
-          value: v ? { market: v.market, odds: v.odds, profit: v.market === result ? v.odds - 1 : -1 } : null,
-          brier: (["H", "D", "A"] as const).reduce((s, k) => s + (ours[k] - (result === k ? 1 : 0)) ** 2, 0),
+        rowsOut.push({
+          m, week: w, model, market,
+          engines: {
+            market: market.H === undefined ? undefined : { H: market.H, D: market.D!, A: market.A! },
+            goals: three(model),
+            shots: three(scoreModel(shotFit, m.home, m.away).probs),
+            ...ratings.before.get(m.id)!,
+          },
         });
       }
     }
   }
-  return out.sort((a, b) => b.date.localeCompare(a.date));
+
+  const settled: Settled[] = [];
+  const samples: Sample[] = [];
+  const mine: { p: Three; result: "H" | "D" | "A" }[] = [];
+  let weights = PRIOR_WEIGHTS;
+  const weeks = [...Map.groupBy(rowsOut, (r) => r.week)].sort((a, b) => a[0] - b[0]);
+  for (const [, group] of weeks) {
+    for (const { m, engines, model, market } of group) {
+      const p = combine(engines, weights);
+      const ou = blend(model, market);
+      const ours: Probs = { ...p, O: ou.O, U: ou.U, btts: model.btts };
+      const pick = topOutcome(ours);
+      const result = outcome(m.hg, m.ag);
+      const v = valueBets(ours, m.odds).find(
+        (x) => x.edge >= VALUE_EDGE && x.odds <= 8 && x.market !== "O" && x.market !== "U",
+      );
+      const favourite = engines.market ? topOutcome({ ...ours, ...engines.market }) : null;
+      mine.push({ p, result });
+      settled.push({
+        id: m.id, league: m.league, date: m.date, home: m.home, away: m.away, hg: m.hg, ag: m.ag,
+        pick,
+        prob: ours[pick],
+        p,
+        win: pick === result,
+        fav: favourite === null ? null : favourite === result,
+        value: v ? { market: v.market, odds: v.odds, profit: v.market === result ? v.odds - 1 : -1 } : null,
+        brier: (["H", "D", "A"] as const).reduce((s, k) => s + (ours[k] - (result === k ? 1 : 0)) ** 2, 0),
+      });
+    }
+    samples.push(...group.map((r) => ({ engines: r.engines, result: outcome(r.m.hg, r.m.ag) })));
+    weights = learnWeights(samples, weights);
+  }
+
+  // Compare every engine on the same matches: the ones that had bookmaker prices.
+  const priced = samples.map((s, i) => ({ s, ens: mine[i] })).filter((x) => x.s.engines.market);
+  const scores: EngineScore[] = [
+    scoreEngine("ensemble", priced.map((x) => x.ens)),
+    ...ENGINES.map((e) => scoreEngine(e.id, priced.map((x) => ({ p: x.s.engines[e.id]!, result: x.s.result })))),
+  ];
+  return { settled: settled.sort((a, b) => b.date.localeCompare(a.date)), weights, scores };
 }
 
 type Base = Omit<Analysis, "predictions" | "info" | "players"> & {
@@ -127,14 +205,18 @@ async function build(key: string): Promise<Base> {
   const byLeague = Map.groupBy(all, (m) => m.league);
   const fits = new Map<string, LeagueFit>();
   const now = Date.now();
+  const shotFits = new Map<string, LeagueFit>();
   for (const code of Object.keys(LEAGUE_MAP)) {
     const extra = upcoming.filter((f) => f.league === code).flatMap((f) => [f.home, f.away]);
     fits.set(code, fitLeague(code, byLeague.get(code) ?? [], now, prevTier, extra));
+    shotFits.set(code, fitLeague(code, shotsHistory(byLeague.get(code) ?? []), now, prevTier, extra));
   }
+  const ratings = walkRatings(all);
   return {
-    key, season, matches: all, fits,
-    elo: eloRatings(all),
-    settled: backtest(all, season, prevTier),
+    key, season, matches: all, fits, shotFits,
+    elo: ratings.elo,
+    form: ratings.form,
+    ...backtest(all, season, prevTier, ratings),
     fixtures: upcoming,
     players: players ?? [],
   };
@@ -167,7 +249,7 @@ export async function getAnalysis(): Promise<Analysis> {
   const predictions = base.fixtures
     .filter((f) => f.kickoff.getTime() > cutoff)
     .sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime())
-    .map((f) => predictPair(base.fits.get(f.league)!, f));
+    .map((f) => predictPair(base, f));
   return { ...base, info, predictions };
 }
 

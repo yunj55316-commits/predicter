@@ -3,33 +3,39 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Icon } from "./icons";
 
 const LINKS = [
-  ["/", "Home"],
-  ["/matches", "Matches"],
-  ["/scanner", "Odds Scanner"],
-  ["/record", "Wins & Record"],
-  ["/stats", "Team Stats"],
-  ["/players", "Players"],
-  ["/lab", "Match Lab"],
+  ["/", "Home", "home"],
+  ["/matches", "Matches", "ball"],
+  ["/scanner", "Odds Scanner", "scan"],
+  ["/record", "Wins & Record", "trophy"],
+  ["/engine", "Engine", "cpu"],
+  ["/season", "Season Sim", "route"],
+  ["/stats", "Team Stats", "table"],
+  ["/players", "Players", "users"],
+  ["/lab", "Match Lab", "flask"],
 ];
 
 export function Nav() {
   const path = usePathname();
   return (
     <nav className="sticky top-0 z-20 border-b border-white/10 bg-[#060a14]/80 backdrop-blur-lg">
-      <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-        <Link href="/" className="shrink-0 text-lg font-black text-white">
-          ⚽ Pitch<span className="text-emerald-400">IQ</span>
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
+        <Link href="/" className="group flex shrink-0 items-center gap-2 text-lg font-black text-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon.svg" alt="" width={28} height={28} className="transition duration-500 group-hover:rotate-[360deg]" />
+          <span className="hidden sm:inline">Pitch<span className="text-gradient">IQ</span></span>
         </Link>
         <div className="flex gap-1 overflow-x-auto">
-          {LINKS.map(([href, label]) => {
+          {LINKS.map(([href, label, icon]) => {
             const active = href === "/" ? path === "/" : path.startsWith(href) || (href === "/matches" && path.startsWith("/match/"));
             return (
               <Link
                 key={href} href={href}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition ${active ? "bg-emerald-400 text-slate-950" : "text-slate-300 hover:bg-white/10"}`}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition ${active ? "bg-emerald-400 text-slate-950" : "text-slate-300 hover:bg-white/10"}`}
               >
+                <Icon name={icon} size={15} />
                 {label}
               </Link>
             );
@@ -112,7 +118,7 @@ export function RefreshButton() {
         }}
         className="rounded-full border border-emerald-400/40 px-3 py-1 text-xs font-bold text-emerald-300 hover:bg-emerald-400/10 disabled:opacity-50"
       >
-        <span className={`mr-1 inline-block ${state === "busy" ? "animate-spin" : ""}`}>⟳</span>
+        <Icon name="refresh" size={13} className={`mr-1 ${state === "busy" ? "animate-spin" : ""}`} />
         {state === "busy" ? "Scanning sources…" : "Refresh data"}
       </button>
       {state !== "idle" && state !== "busy" && <span className="text-xs text-slate-400">{state}</span>}
@@ -148,7 +154,7 @@ export function Thinking({ steps }: { steps: Thought[] }) {
       <ol className="space-y-3">
         {steps.slice(0, shown + 1).map((s, i) => (
           <li key={s.title} className="rise flex gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 ring-1 ring-white/10">{s.icon}</span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-400/10 text-emerald-300 ring-1 ring-emerald-400/30"><Icon name={s.icon} size={17} /></span>
             <div>
               <p className="text-sm font-bold text-emerald-300">{s.title}</p>
               <p className="text-sm leading-relaxed text-slate-300">
