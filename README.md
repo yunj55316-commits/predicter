@@ -1,34 +1,29 @@
-# Football Intelligence Centre — free-first starter
+# Predicter — Football Intelligence Centre
+
+Next.js + PostgreSQL app that scans football fixtures and results, forecasts upcoming matches and shows them with three.js.
 
 ## Run locally
+Needs Node 22+ and PostgreSQL.
+
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-# Add a football-data.org token if you have one
-uvicorn app.main:app --reload
+npm install
+cp .env.example .env                 # set DATABASE_URL
+npx drizzle-kit push                 # create tables (edit drizzle.config.json if your database differs)
+npm run build && npm start
 ```
-Open http://127.0.0.1:8000. API docs: http://127.0.0.1:8000/docs
 
-## Included
-- FastAPI backend and SQLite storage
-- football-data.org fixture ingestion adapter (token required; coverage varies)
-- Historical CSV importer using common football-data.co.uk columns
-- Team form endpoint
-- Poisson goals model with transparent fallback and confidence warnings
-- Polished responsive dashboard
-- Prediction audit table and metrics endpoint
+Open http://localhost:3000. The first start scans about 20 months of matches in the background; predictions sharpen as history arrives.
 
-## Endpoints
-`GET /health`, `GET /api/fixtures`, `GET /api/teams/{team}/form`,
-`POST /api/predict`, `POST /api/ingest/football-data`,
-`POST /api/ingest/csv`, `GET /api/model/metrics`.
+## What's inside
+- **Data:** ESPN's public soccer feed (no API key) for ~40 competitions, plus a worldwide sweep of upcoming days. It is undocumented and unofficial, so it can change or be restricted; check its terms before commercial use.
+- **Engines:** Dixon-Coles style goals, shot-based chance quality, Elo, recent form, and margin-free bookmaker odds when published.
+- **Pages:** match centre, match analysis (3D scoreline skyline, 3D line-ups, motivation, head-to-head, charts), team scans, league tables, accuracy.
+- **Accuracy:** walk-forward backtest on the Accuracy page, plus forecasts locked before kick-off and graded afterwards. Forecasts are locked when a match is first viewed or listed.
 
-## Scope and honest limitations
-This is a runnable starter, not a deployed global live-data service. Free API tiers have competition/rate limits. Player-level xG, xA, event data, injuries, line-ups and live odds require a provider that supplies those fields with suitable rights. The starter shows those fields as unavailable instead of inventing them. Do not bypass site terms or paywalls.
+## Limitations
+- "Chance quality" is a proxy built from shot counts, not true event-level xG.
+- Line-ups before release are each side's last used XI. Injury lists are only as complete as the feed.
+- Motivation scores are rule-based context and do not change the probabilities.
+- League tables ignore points deductions, conferences and competition-specific tie-breaks.
 
-## Next production upgrades
-PostgreSQL, scheduled ingestion workers, provider-specific adapters, player/event schema,
-Dixon-Coles correction, Elo, xG models, calibrated ensemble, time-based backtesting,
-Brier score/log loss, monitoring and authentication.
+Forecasts are estimates, not betting guarantees. 18+ only; gamble responsibly.

@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background:
+    radial-gradient(900px 500px at 10% -10%, rgba(34, 211, 238, 0.16), transparent 70%),
+    radial-gradient(800px 500px at 100% 0%, rgba(255, 61, 129, 0.14), transparent 70%),
+    #050a16;
+  min-height: 100vh;
+  color: #edf4ff;
+}
+
+.display {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+}
+
+.panel {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 1.25rem;
+  background: linear-gradient(160deg, rgba(23, 37, 66, 0.72), rgba(9, 17, 33, 0.82));
+  box-shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.9);
+  padding: 1.25rem;
+  min-width: 0;
+}
+
+.card-pop {
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.card-pop:hover {
+  transform: perspective(900px) rotateX(3deg) translateY(-4px);
+  border-color: rgba(182, 255, 60, 0.55);
+  box-shadow: 0 22px 40px -22px rgba(182, 255, 60, 0.45);
+}
+
+.field {
+  min-width: 0;
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0a1426;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.875rem;
+}
