@@ -27,6 +27,17 @@ type Rig = {
 const SKIN = [0xf6d3b3, 0xe8b48e, 0xc98f65, 0xa66f48, 0x7a4c30, 0x533221];
 const HAIR = [0x17110d, 0x2e1d12, 0x5a3a1e, 0x8a6232, 0xc9a25a, 0x0b0b0d];
 
+/** A tapered chest with texture height matched to real height, so shirt numbers are not squashed. */
+function torsoGeometry() {
+  const geo = new THREE.LatheGeometry(
+    [[0.34, 0], [0.33, 0.25], [0.39, 0.6], [0.47, 0.92], [0.45, 1.06], [0.28, 1.17], [0.14, 1.2]].map(([x, y]) => new THREE.Vector2(x, y)),
+    24,
+  );
+  const { position, uv } = geo.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i) / 1.2);
+  return geo;
+}
+
 /* Geometry is rebuilt per scene because the stage disposes everything when it closes. */
 const makeGeo = () => ({
   thigh: new THREE.CapsuleGeometry(0.17, 0.46, 3, 8),
@@ -38,10 +49,7 @@ const makeGeo = () => ({
   fore: new THREE.CapsuleGeometry(0.09, 0.4, 3, 8),
   hand: new THREE.SphereGeometry(0.11, 8, 6),
   glove: new THREE.SphereGeometry(0.19, 10, 8),
-  torso: new THREE.LatheGeometry(
-    [[0.34, 0], [0.33, 0.25], [0.39, 0.6], [0.47, 0.92], [0.45, 1.06], [0.28, 1.17], [0.14, 1.2]].map(([x, y]) => new THREE.Vector2(x, y)),
-    18,
-  ),
+  torso: torsoGeometry(),
   hips: new THREE.CylinderGeometry(0.34, 0.33, 0.32, 14),
   neck: new THREE.CylinderGeometry(0.11, 0.13, 0.18, 8),
   skull: new THREE.SphereGeometry(0.3, 16, 14),
@@ -72,13 +80,15 @@ function jersey(color: THREE.Color, num: number) {
   for (let x = 12; x < 256; x += 42) c.fillRect(x, 0, 12, 128);
   c.fillStyle = ink;
   c.fillRect(0, 0, 256, 7); // collar
-  // the front of the lathe sits mid-texture, the back straddles the seam
+  // mid-texture is the player's back; the front straddles the seam
+  c.textAlign = "center";
+  c.textBaseline = "middle";
   if (num) {
-    c.font = "900 60px system-ui, sans-serif";
-    c.fillText(String(num), 0, 62);
-    c.fillText(String(num), 256, 62);
-    c.font = "900 28px system-ui, sans-serif";
-    c.fillText(String(num), 128, 50);
+    c.font = "900 56px system-ui, sans-serif";
+    c.fillText(String(num), 128, 56);
+    c.font = "900 24px system-ui, sans-serif";
+    c.fillText(String(num), 0, 44);
+    c.fillText(String(num), 256, 44);
   }
   const t = new THREE.CanvasTexture(el);
   t.colorSpace = THREE.SRGBColorSpace;
