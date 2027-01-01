@@ -33,8 +33,8 @@ function cached<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T>
   return value;
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(9000) });
+async function getJson<T>(url: string, timeout = 9000): Promise<T> {
+  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return (await res.json()) as T;
 }
@@ -266,7 +266,8 @@ export function getTransfers(code: string): Promise<Transfer[]> {
     const year = new Date().getUTCFullYear();
     const pages = await Promise.all(
       [year - 2, year - 1, year].map((season) =>
-        getJson<{ transactions?: Tx[] }>(`${SITE}/${SLUGS[code]}/transactions?season=${season}&limit=1000`).catch(() => ({ transactions: [] })),
+        // no catch here: a failed download must not be cached as "no transfers". These files run to several MB.
+        getJson<{ transactions?: Tx[] }>(`${SITE}/${SLUGS[code]}/transactions?season=${season}&limit=1000`, 25_000),
       ),
     );
     const rows = pages
