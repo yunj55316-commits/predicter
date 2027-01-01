@@ -219,7 +219,7 @@ export function MatchAnalysis({ a, p }: { a: Analysis; p: Prediction }) {
         </Panel>
         <div className="grid min-w-0 content-start gap-4">
           <Panel title="Power rating trend" sub="Elo rating over the last 40 matches">
-            <Lines series={[{ name: home, color: "#34d399", points: eloSeries(home) }, { name: away, color: "#818cf8", points: eloSeries(away) }]} />
+            <Lines series={[{ name: home, color: "#3b9dff", points: eloSeries(home) }, { name: away, color: "#facc15", points: eloSeries(away) }]} />
           </Panel>
           <Panel title="Previous meetings">
             {h2h.length ? h2h.map((m) => (

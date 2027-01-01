@@ -46,10 +46,10 @@ export default async function RecordPage() {
       </p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Profit / loss over the season" sub="Units, value bets at 1 unit each">
-          <Lines zero series={[{ name: "Value bets", color: s.profit >= 0 ? "#34d399" : "#fb7185", points: cumulative(a.settled, (r) => r.value?.profit ?? 0) }]} />
+          <Lines zero series={[{ name: "Value bets", color: s.profit >= 0 ? "#3b9dff" : "#fb7185", points: cumulative(a.settled, (r) => r.value?.profit ?? 0) }]} />
         </Panel>
         <Panel title="Does confidence mean anything?" sub="Actual hit rate by how confident we were">
-          <Bars data={bands.map((b) => ({ label: b.label, value: b.hit }))} color="#818cf8" />
+          <Bars data={bands.map((b) => ({ label: b.label, value: b.hit }))} color="#facc15" />
           <p className="mt-2 text-xs text-slate-500">Matches per band: {bands.map((b) => b.n).join(" · ")}</p>
         </Panel>
       </div>

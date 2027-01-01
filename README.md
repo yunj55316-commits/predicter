@@ -1,4 +1,4 @@
-# PitchIQ — football predictions, odds and stats
+# Football Intelligence Centre — predictions, live scores, odds and stats
 
 Next.js (App Router) + PostgreSQL (Drizzle ORM). No API keys required.
 
@@ -16,7 +16,9 @@ Open http://localhost:3000. The first visit downloads two seasons of results, so
 Hosting needs a Node server and Postgres; GitHub Pages cannot run it.
 
 ## Pages
-- **Home** – 3D opening cut scene, live stadium, pick of the board, strongest picks, price gaps, countdowns
+- **Dashboard** – fixture strip, predicted score, win probability, confidence and top factors, team comparison,
+  form and stats charts, key players, markets, league table, live updates, model performance, 3D cut scenes
+- **Live Scores**, **Transfers**, **Injury News**, **Settings**
 - **Matches** – every upcoming fixture; each opens a 3D match simulator, engine-by-engine view,
   goal lines and extra markets, 3D scoreline chart, odds comparison, team and player stats
 - **Odds Scanner** – bookmaker prices against our fair odds
@@ -26,13 +28,14 @@ Hosting needs a Node server and Postgres; GitHub Pages cannot run it.
 - **Team Stats**, **Players** (Premier League only), **Match Lab**
 
 ## How predictions work
-Five engines each give home / draw / away chances:
+Six engines each give home / draw / away chances:
 
 1. bookmaker consensus with the margin removed
 2. time-weighted Dixon-Coles Poisson goal model (goals blended with xG)
 3. the same fit driven by shots on target
 4. Elo power rating
 5. form over the last eight matches
+6. home side's home record against the visitor's away record
 
 The blend weights are learned from log loss on earlier weeks only. The score matrix is then rescaled
 to agree with the blend, and every extra market is read from it. Over/under 2.5 is still 25% goal
@@ -55,6 +58,8 @@ anything, optimistic.
 ## Data
 - Results, fixtures and odds: football-data.co.uk. Odds are periodic snapshots, not live.
 - Players and injuries: Fantasy Premier League feed (unofficial).
+- Crests, live scores, match events, transfers and headlines: ESPN's public feed (unofficial, no key).
+  Club badges and player photos belong to their owners.
 
 Check each source's terms before public or commercial use. Data refreshes when a visit finds it
 more than 3 hours old. 18+ only.

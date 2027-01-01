@@ -9,14 +9,14 @@ export function Donut({ h, d, a, names, label, value }: {
 }) {
   const [on, setOn] = useState<number | null>(null);
   const parts = [
-    { v: h, c: "#34d399" },
+    { v: h, c: "#3b9dff" },
     { v: d, c: "#64748b" },
-    { v: a, c: "#818cf8" },
+    { v: a, c: "#facc15" },
   ];
   return (
     <div className="relative mx-auto h-56 w-56">
       <svg viewBox="0 0 42 42" className="h-full w-full -rotate-90 overflow-visible">
-        <circle cx="21" cy="21" r="19.4" fill="none" stroke="#34d399" strokeOpacity=".25" strokeWidth=".3" strokeDasharray="1 2" className="spin-slow" />
+        <circle cx="21" cy="21" r="19.4" fill="none" stroke="#3b9dff" strokeOpacity=".25" strokeWidth=".3" strokeDasharray="1 2" className="spin-slow" />
         {parts.map((p, i) => (
           <circle
             key={i} cx="21" cy="21" r="15.9155" fill="none" stroke={p.c} strokeWidth={on === i ? 6 : 4.5}
@@ -49,7 +49,7 @@ export function Heatmap({ matrix, home, away }: { matrix: number[][]; home: stri
             <b className="self-center text-slate-400">{i}</b>
             {Array.from({ length: n }, (_, j) => {
               const v = matrix[i][j];
-              const rgb = i > j ? "52,211,153" : i === j ? "148,163,184" : "129,140,248";
+              const rgb = i > j ? "59,157,255" : i === j ? "148,163,184" : "129,140,248";
               return (
                 <div
                   key={j} title={`${i}-${j}: ${pct(v, 1)}`}
@@ -68,7 +68,7 @@ export function Heatmap({ matrix, home, away }: { matrix: number[][]; home: stri
   );
 }
 
-export function Bars({ data, color = "#34d399" }: { data: { label: string; value: number }[]; color?: string }) {
+export function Bars({ data, color = "#3b9dff" }: { data: { label: string; value: number }[]; color?: string }) {
   const max = Math.max(...data.map((d) => d.value), 0.0001);
   return (
     <div className="flex h-44 items-end gap-2">
@@ -111,7 +111,7 @@ export function Radar({
             </g>
           );
         })}
-        {([["a", a, "#34d399"], ["b", b, "#818cf8"]] as const).map(([k, vs, c]) => (
+        {([["a", a, "#3b9dff"], ["b", b, "#facc15"]] as const).map(([k, vs, c]) => (
           <g key={k} className="pop" style={{ opacity: only && only !== k ? 0.15 : 1, transition: "opacity .3s" }}>
             <polygon points={poly(vs)} fill={c} fillOpacity=".25" stroke={c} strokeWidth="2" />
             {vs.map((v, i) => {
@@ -200,9 +200,9 @@ export function Calibration({ points }: { points: { predicted: number; actual: n
           </g>
         ))}
         <line x1={X(0)} y1={Y(0)} x2={X(1)} y2={Y(1)} stroke="#475569" strokeDasharray="4 4" />
-        <polyline fill="none" stroke="#34d399" strokeWidth="2" points={points.map((q) => `${X(q.predicted)},${Y(q.actual)}`).join(" ")} />
+        <polyline fill="none" stroke="#3b9dff" strokeWidth="2" points={points.map((q) => `${X(q.predicted)},${Y(q.actual)}`).join(" ")} />
         {points.map((q, i) => (
-          <circle key={i} cx={X(q.predicted)} cy={Y(q.actual)} r={4 + (q.n / max) * 6} fill="#34d399" fillOpacity={on === i ? 1 : 0.55} className="cursor-pointer" onPointerEnter={() => setOn(i)} onPointerLeave={() => setOn(null)} />
+          <circle key={i} cx={X(q.predicted)} cy={Y(q.actual)} r={4 + (q.n / max) * 6} fill="#3b9dff" fillOpacity={on === i ? 1 : 0.55} className="cursor-pointer" onPointerEnter={() => setOn(i)} onPointerLeave={() => setOn(null)} />
         ))}
       </svg>
       <p className="text-center text-xs text-slate-400">
@@ -217,7 +217,7 @@ export function Gauge({ value, label, note }: { value: number; label: string; no
     <div className="text-center">
       <svg viewBox="0 0 100 58" className="mx-auto w-full max-w-44">
         <path d="M8 52a42 42 0 0 1 84 0" fill="none" stroke="#1e293b" strokeWidth="9" strokeLinecap="round" />
-        <path d="M8 52a42 42 0 0 1 84 0" fill="none" stroke="#34d399" strokeWidth="9" strokeLinecap="round" pathLength={100} strokeDasharray={`${value * 100} 100`} className="ring-in" />
+        <path d="M8 52a42 42 0 0 1 84 0" fill="none" stroke="#3b9dff" strokeWidth="9" strokeLinecap="round" pathLength={100} strokeDasharray={`${value * 100} 100`} className="ring-in" />
         <text x="50" y="50" textAnchor="middle" fontSize="17" fontWeight="900" fill="#fff">{pct(value)}</text>
       </svg>
       <p className="text-sm font-bold text-white">{label}</p>

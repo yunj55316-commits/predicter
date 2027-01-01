@@ -11,7 +11,7 @@ import { useStage } from "./useStage";
 const SHAPE: [number, number][] = [
   [-48, 0], [-32, -22], [-35, -8], [-35, 8], [-32, 22], [-16, -14], [-19, 0], [-16, 14], [-2, -22], [0, 0], [-2, 22],
 ];
-const COLORS = { H: 0x34d399, A: 0x818cf8 };
+const COLORS = { H: 0x3b9dff, A: 0xfacc15 };
 const CHANCES = ["shoots wide", "forces a fine save", "hits the post", "wins a corner", "breaks down the wing", "sees a shot blocked"];
 
 type Live = { minute: number; playing: boolean; speed: number };
@@ -171,9 +171,9 @@ function WinChart({ sim, lambdas, minute }: { sim: SimMatch; lambdas: [number, n
         <span className="text-indigo-300">Away {(now.A * 100).toFixed(0)}%</span>
       </div>
       <svg viewBox="0 0 600 120" preserveAspectRatio="none" className="h-28 w-full overflow-hidden rounded-lg bg-white/5">
-        <polygon points={area(() => 0, (p) => p.H)} fill="#34d399" opacity="0.8" />
+        <polygon points={area(() => 0, (p) => p.H)} fill="#3b9dff" opacity="0.8" />
         <polygon points={area((p) => p.H, (p) => p.H + p.D)} fill="#64748b" opacity="0.7" />
-        <polygon points={area((p) => p.H + p.D, () => 1)} fill="#818cf8" opacity="0.8" />
+        <polygon points={area((p) => p.H + p.D, () => 1)} fill="#facc15" opacity="0.8" />
         {sim.goals.filter((g) => g.minute < minute).map((g, i) => (
           <line key={i} x1={x(g.minute)} x2={x(g.minute)} y1="0" y2="120" stroke="#fff" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         ))}
@@ -257,7 +257,7 @@ export function MatchSim({ home, away, matrix, lambdas }: Props) {
   if (!sim)
     return (
       <div className="relative grid min-h-64 place-content-center justify-items-center gap-3 overflow-hidden rounded-2xl bg-[url(/images/stadium.jpg)] bg-cover bg-center p-6 text-center">
-        <div className="absolute inset-0 bg-[#060a14]/75" />
+        <div className="absolute inset-0 bg-[#030718]/75" />
         <p className="relative max-w-md text-sm text-slate-300">
           Watch one possible version of this match play out in 3D. Each run is drawn from the predicted score chances, so a different result comes up in the right proportion.
         </p>
@@ -286,7 +286,7 @@ export function MatchSim({ home, away, matrix, lambdas }: Props) {
         </div>
         {banner && (
           <div key={`${banner}${score.H}${score.A}`} className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-            <p className="slam text-6xl font-black italic text-white drop-shadow-[0_0_30px_rgba(52,211,153,.9)] sm:text-8xl">GOAL!</p>
+            <p className="slam text-6xl font-black italic text-white drop-shadow-[0_0_30px_rgba(59,157,255,.9)] sm:text-8xl">GOAL!</p>
             <p className="slam text-lg font-black text-amber-300">{banner}</p>
           </div>
         )}

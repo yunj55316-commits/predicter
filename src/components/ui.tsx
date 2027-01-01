@@ -1,33 +1,10 @@
 import type { ReactNode } from "react";
+import { Crest } from "./Crest";
 import { Icon } from "./icons";
 
 export const pct = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
 
-function hue(s: string) {
-  let h = 0;
-  for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
-}
-
-export function Crest({ name, size = 36 }: { name: string; size?: number }) {
-  const h = hue(name);
-  const words = name.split(/\s+/);
-  const initials = (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
-  return (
-    <span
-      aria-hidden
-      className="grid shrink-0 place-items-center rounded-full font-black text-white ring-2 ring-white/10"
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.34,
-        background: `linear-gradient(135deg, hsl(${h} 70% 45%), hsl(${(h + 45) % 360} 70% 28%))`,
-      }}
-    >
-      {initials}
-    </span>
-  );
-}
+export { Crest };
 
 export function ProbBar({ h, d, a, labels = true }: { h: number; d: number; a: number; labels?: boolean }) {
   return (

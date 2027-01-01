@@ -7,7 +7,7 @@ import {
   valueBets, VALUE_EDGE, type eloRatings, type LeagueFit, type Match, type Probs, type ScoreModel, type Value,
 } from "./model";
 import {
-  combine, ENGINES, eloProbs, formProbs, learnWeights, PRIOR_WEIGHTS, scoreEngine, shotsHistory, teamKey, walkRatings,
+  combine, ENGINES, eloProbs, formProbs, venueProbs, learnWeights, PRIOR_WEIGHTS, scoreEngine, shotsHistory, teamKey, walkRatings,
   type EngineProbs, type EngineScore, type FormState, type Sample, type Weights,
 } from "./engines";
 import { calibrate, fitLambdas, type Three } from "./sim";
@@ -63,10 +63,12 @@ export type Analysis = {
   shotFits: Map<string, LeagueFit>;
   form: Map<string, FormState>;
   weights: Weights;
+  atHome: Map<string, FormState>;
+  onRoad: Map<string, FormState>;
   scores: EngineScore[];
 };
 
-type Context = Pick<Analysis, "fits" | "shotFits" | "elo" | "form" | "weights">;
+type Context = Pick<Analysis, "fits" | "shotFits" | "elo" | "form" | "weights" | "atHome" | "onRoad">;
 
 export function predictPair(ctx: Context, fixture: Fixture): Prediction {
   const { league, home, away } = fixture;
@@ -81,6 +83,7 @@ export function predictPair(ctx: Context, fixture: Fixture): Prediction {
     shots: three(shots),
     elo: eloProbs(ctx.elo.rating.get(hk) ?? 1500, ctx.elo.rating.get(ak) ?? 1500),
     form: formProbs(ctx.form.get(hk) ?? [], ctx.form.get(ak) ?? []),
+    venue: venueProbs(ctx.atHome.get(hk) ?? [], ctx.onRoad.get(ak) ?? []),
   };
   const result = combine(engines, ctx.weights);
   const ou = blend(score.probs, market);
@@ -216,6 +219,8 @@ async function build(key: string): Promise<Base> {
     key, season, matches: all, fits, shotFits,
     elo: ratings.elo,
     form: ratings.form,
+    atHome: ratings.atHome,
+    onRoad: ratings.onRoad,
     ...backtest(all, season, prevTier, ratings),
     fixtures: upcoming,
     players: players ?? [],

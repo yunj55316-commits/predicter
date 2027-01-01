@@ -65,7 +65,7 @@ export default async function SeasonPage({ searchParams }: { searchParams: Promi
                       <td>{t.played}</td>
                       <td>{t.now}</td>
                       <td className="font-black text-emerald-300">{t.expected.toFixed(1)}</td>
-                      {([[t.title, "251,191,36"], [t.top4, "52,211,153"], [t.bottom3, "251,113,133"]] as const).map(([v, rgb], k) => (
+                      {([[t.title, "251,191,36"], [t.top4, "59,157,255"], [t.bottom3, "251,113,133"]] as const).map(([v, rgb], k) => (
                         <td key={k} className="px-1"><span className="block rounded-md py-1" style={{ background: `rgba(${rgb},${v * 0.6})` }}>{v === 0 ? "–" : v < 0.001 ? "<0.1%" : pct(v, 1)}</span></td>
                       ))}
                     </tr>
@@ -81,7 +81,7 @@ export default async function SeasonPage({ searchParams }: { searchParams: Promi
                   <div key={t.team} className="flex items-center gap-0.5">
                     <span className="w-28 shrink-0 truncate pr-2 text-right text-xs text-slate-400">{t.team}</span>
                     {t.positions.map((v, i) => (
-                      <span key={i} title={`${t.team} finishes ${i + 1}: ${pct(v, 1)}`} className="rise h-5 flex-1 rounded-sm transition hover:ring-1 hover:ring-white" style={{ background: `rgba(52,211,153,${0.05 + Math.sqrt(v) * 0.95})`, animationDelay: `${i * 0.03}s` }} />
+                      <span key={i} title={`${t.team} finishes ${i + 1}: ${pct(v, 1)}`} className="rise h-5 flex-1 rounded-sm transition hover:ring-1 hover:ring-white" style={{ background: `rgba(59,157,255,${0.05 + Math.sqrt(v) * 0.95})`, animationDelay: `${i * 0.03}s` }} />
                     ))}
                   </div>
                 ))}

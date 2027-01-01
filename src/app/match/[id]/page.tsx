@@ -2,7 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Countdown, LocalTime } from "@/components/live";
 import { MatchAnalysis } from "@/components/MatchAnalysis";
+import { CutsceneButton } from "@/components/three/Cutscene";
 import { Crest } from "@/components/ui";
+import { getTeamBook, type TeamBook } from "@/lib/espn";
+import { predictedScore } from "@/lib/insights";
 import { getAnalysis } from "@/lib/data";
 import { LEAGUE_MAP } from "@/lib/leagues";
 
@@ -23,6 +26,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
   }
   const f = p.fixture;
   const league = LEAGUE_MAP[f.league];
+  const book = await getTeamBook().catch((): TeamBook => ({}));
   return (
     <>
       <header className="card versus glow-border relative mb-4 overflow-hidden p-6 text-center">
@@ -35,6 +39,13 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
             <p className="mt-1 text-sm font-bold text-emerald-300"><Countdown iso={f.kickoff.toISOString()} /></p>
           </div>
           <div className="slide-r grid justify-items-center gap-2"><Crest name={f.away} size={64} /><h2 className="text-lg font-black text-white sm:text-2xl">{f.away}</h2></div>
+        </div>
+        <div className="relative mt-4">
+          <CutsceneButton
+            home={{ name: f.home, color: book[f.home]?.color ?? "#3b9dff" }}
+            away={{ name: f.away, color: book[f.away]?.color ?? "#facc15" }}
+            score={predictedScore(p)} competition={league.name} chances={p.ours}
+          />
         </div>
       </header>
       <MatchAnalysis a={a} p={p} />

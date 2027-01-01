@@ -35,7 +35,7 @@ export function ScoreCity({ matrix, home, away }: { matrix: number[][]; home: st
     const bars: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>[] = [];
     for (let i = 0; i < N; i++)
       for (let j = 0; j < N; j++) {
-        const color = i > j ? 0x34d399 : i === j ? 0x94a3b8 : 0x818cf8;
+        const color = i > j ? 0x3b9dff : i === j ? 0x94a3b8 : 0xfacc15;
         const bar = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color, roughness: 0.35, emissive: color, emissiveIntensity: 0.12 }));
         bar.position.set(j - 2.5, 0, i - 2.5);
         bar.userData = { h: 0.08 + (matrix[i][j] / max) * 4.5, text: `${home} ${i}-${j} ${away}: ${(matrix[i][j] * 100).toFixed(1)}%`, delay: (i + j) * 0.09 };

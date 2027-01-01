@@ -1,28 +1,47 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
-import { Nav } from "@/components/live";
 import { Alive } from "@/components/Alive";
+import { CrestProvider } from "@/components/Crest";
+import { Shell } from "@/components/Shell";
+import { getTeamBook, type TeamBook } from "@/lib/espn";
+import { getMeta, syncAll, type SyncInfo } from "@/lib/sync";
 import "./globals.css";
 
 export const metadata: Metadata = {
   icons: { icon: "/icon.svg" },
-  title: "PitchIQ — Football Predictions, Odds & Stats",
-  description: "Data-driven match predictions, odds scanning, team and player stats, and an honest track record.",
+  title: "Football Intelligence Centre — Predictions, Live Scores & Stats",
+  description: "Six-engine match predictions, live scores, crests, odds, player analytics and an honest track record.",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+const PREFS = `try{if(localStorage.getItem("fic-calm")==="1")document.documentElement.dataset.calm="1"}catch(e){}`;
+
+async function shellData() {
+  await connection();
+  try {
+    let info = await getMeta<SyncInfo>("sync");
+    if (!info) info = await syncAll();
+    const book = await getTeamBook().catch((): TeamBook => ({}));
+    return { updated: info.syncedAt, book };
+  } catch (e) {
+    console.error("Layout data failed", e);
+    return { updated: null, book: {} as TeamBook };
+  }
+}
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const { updated, book } = await shellData();
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PREFS }} />
+      </head>
       <body className="min-h-screen text-slate-200 antialiased">
         <div className="backdrop" />
         <Alive />
-        <Nav />
-        <main className="mx-auto max-w-6xl overflow-x-clip px-4 py-8">{children}</main>
-        <footer className="mx-auto max-w-6xl px-4 pb-10 text-xs leading-relaxed text-slate-500">
-          Predictions are statistical estimates, not guarantees. Odds are a snapshot and change — check the bookmaker before
-          betting. 18+ only. Only bet what you can afford to lose. Help: BeGambleAware.org · 0808 8020 133 (GB).
-          <br />Data: football-data.co.uk and the Fantasy Premier League feed.
-        </footer>
+        <CrestProvider book={book}>
+          <Shell updated={updated}>{children}</Shell>
+        </CrestProvider>
       </body>
     </html>
   );

@@ -107,7 +107,7 @@ async function get(url: string) {
   const res = await fetch(url, {
     cache: "no-store",
     signal: AbortSignal.timeout(25_000),
-    headers: { "User-Agent": "PitchIQ/1.0" },
+    headers: { "User-Agent": "FootballIntelligenceCentre/1.0" },
   });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return res;

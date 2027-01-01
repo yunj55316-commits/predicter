@@ -7,17 +7,17 @@ import { useStage } from "./useStage";
 /** Live stadium behind the home headline: orbiting camera, passing ball, rising data sparks. */
 export function HeroStadium() {
   const { ref, failed } = useStage(({ scene, camera, el, reduced }) => {
-    scene.fog = new THREE.Fog(0x060a14, 110, 270);
+    scene.fog = new THREE.Fog(0x030718, 110, 270);
     const s = buildStadium(scene);
     const spots = [[-30, -14], [-12, 16], [4, -20], [18, 8], [34, -8], [10, 22], [-22, 6], [28, 18]];
     const players = spots.map(([x, z], i) => {
-      const p = player(i % 2 ? 0x818cf8 : 0x34d399);
+      const p = player(i % 2 ? 0xfacc15 : 0x3b9dff);
       p.position.set(x, 0, z);
       scene.add(p);
       return p;
     });
     const trail = Array.from({ length: 14 }, (_, i) => {
-      const g = glowSprite("rgba(52,211,153,.8)", 3.4 - i * 0.2);
+      const g = glowSprite("rgba(59,157,255,.8)", 3.4 - i * 0.2);
       scene.add(g);
       return g;
     });

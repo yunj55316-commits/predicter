@@ -8,13 +8,14 @@ export const ENGINES = [
   { id: "shots", name: "Shot pressure", color: "#22d3ee", desc: "The same Poisson fit, driven only by shots on target." },
   { id: "elo", name: "Power rating", color: "#a78bfa", desc: "Elo ratings updated after every result, with home advantage." },
   { id: "form", name: "Momentum", color: "#fb7185", desc: "Points and goal difference over the last eight matches." },
+  { id: "venue", name: "Home/away split", color: "#f97316", desc: "The home side's recent home games against the visitor's recent away games." },
 ] as const;
 
 export type EngineId = (typeof ENGINES)[number]["id"];
 export type EngineProbs = Partial<Record<EngineId, Three>>;
 export type Weights = Record<EngineId, number>;
 
-export const PRIOR_WEIGHTS: Weights = { market: 0.7, goals: 0.14, shots: 0.06, elo: 0.07, form: 0.03 };
+export const PRIOR_WEIGHTS: Weights = { market: 0.68, goals: 0.14, shots: 0.06, elo: 0.07, form: 0.03, venue: 0.02 };
 
 const KEYS = ["H", "D", "A"] as const;
 
@@ -36,6 +37,17 @@ export function formProbs(home: FormState, away: FormState): Three {
   return { H, D, A: 1 - D - H };
 }
 
+/** Home record of the home side against the away record of the visitors. Home advantage is built in. */
+export function venueProbs(homeAtHome: FormState, awayOnRoad: FormState): Three {
+  const avg = (f: FormState, k: "pts" | "gd", prior: number) => (f.reduce((s, x) => s + x[k], 0) + prior * 4) / (f.length + 4);
+  const x =
+    0.75 * ((avg(homeAtHome, "pts", 1.55) - avg(awayOnRoad, "pts", 1.15)) / 3) +
+    0.12 * (avg(homeAtHome, "gd", 0.3) - avg(awayOnRoad, "gd", -0.3));
+  const D = 0.27 - Math.min(0.1, Math.abs(x) * 0.08);
+  const H = (1 - D) / (1 + Math.exp(-1.7 * x));
+  return { H, D, A: 1 - D - H };
+}
+
 export const teamKey = (league: string, team: string) => `${countryOf(league)}|${team}`;
 
 /** One chronological pass that records what Elo and form said before each match was played. */
@@ -43,7 +55,9 @@ export function walkRatings(all: Match[]) {
   const elo = eloRatings(all);
   const seen = new Map<string, number>();
   const form = new Map<string, FormState>();
-  const before = new Map<string, { elo: Three; form: Three }>();
+  const before = new Map<string, { elo: Three; form: Three; venue: Three }>();
+  const atHome = new Map<string, FormState>();
+  const onRoad = new Map<string, FormState>();
   const sorted = [...all].sort((a, b) => a.date.localeCompare(b.date));
   for (const m of sorted) {
     const hk = teamKey(m.league, m.home);
@@ -54,14 +68,18 @@ export function walkRatings(all: Match[]) {
     };
     const hf = form.get(hk) ?? [];
     const af = form.get(ak) ?? [];
-    before.set(m.id, { elo: eloProbs(rating(hk) ?? 1500, rating(ak) ?? 1500), form: formProbs(hf, af) });
+    const hh = atHome.get(hk) ?? [];
+    const ar = onRoad.get(ak) ?? [];
+    before.set(m.id, { elo: eloProbs(rating(hk) ?? 1500, rating(ak) ?? 1500), form: formProbs(hf, af), venue: venueProbs(hh, ar) });
     seen.set(hk, (seen.get(hk) ?? -1) + 1);
     seen.set(ak, (seen.get(ak) ?? -1) + 1);
     const pts = (a: number, b: number) => (a > b ? 3 : a === b ? 1 : 0);
     form.set(hk, [...hf, { pts: pts(m.hg, m.ag), gd: m.hg - m.ag }].slice(-8));
     form.set(ak, [...af, { pts: pts(m.ag, m.hg), gd: m.ag - m.hg }].slice(-8));
+    atHome.set(hk, [...hh, { pts: pts(m.hg, m.ag), gd: m.hg - m.ag }].slice(-10));
+    onRoad.set(ak, [...ar, { pts: pts(m.ag, m.hg), gd: m.ag - m.hg }].slice(-10));
   }
-  return { elo, form, before };
+  return { elo, form, atHome, onRoad, before };
 }
 
 /** Replaces goals with a shots-on-target estimate so the goal model measures pressure instead. */
@@ -106,7 +124,7 @@ export function learnWeights(samples: Sample[], start: Weights): Weights {
   if (priced.length < 150) return start;
   const w = { ...start };
   for (let it = 0; it < 25; it++) {
-    const grad: Weights = { market: 0, goals: 0, shots: 0, elo: 0, form: 0 };
+    const grad: Weights = { market: 0, goals: 0, shots: 0, elo: 0, form: 0, venue: 0 };
     for (const s of priced) {
       let mix = 0;
       for (const { id } of ENGINES) mix += w[id] * (s.engines[id]?.[s.result] ?? 0);

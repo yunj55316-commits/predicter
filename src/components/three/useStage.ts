@@ -29,7 +29,8 @@ export function useStage(setup: (s: Stage) => Frame, deps: unknown[] = []) {
     }
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 1200);
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced =
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.calm === "1";
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%";
     el.appendChild(renderer.domElement);

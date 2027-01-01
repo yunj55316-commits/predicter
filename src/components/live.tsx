@@ -1,50 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
-
-const LINKS = [
-  ["/", "Home", "home"],
-  ["/matches", "Matches", "ball"],
-  ["/scanner", "Odds Scanner", "scan"],
-  ["/record", "Wins & Record", "trophy"],
-  ["/engine", "Engine", "cpu"],
-  ["/season", "Season Sim", "route"],
-  ["/stats", "Team Stats", "table"],
-  ["/players", "Players", "users"],
-  ["/lab", "Match Lab", "flask"],
-];
-
-export function Nav() {
-  const path = usePathname();
-  return (
-    <nav className="sticky top-0 z-20 border-b border-white/10 bg-[#060a14]/80 backdrop-blur-lg">
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
-        <Link href="/" className="group flex shrink-0 items-center gap-2 text-lg font-black text-white">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" width={28} height={28} className="transition duration-500 group-hover:rotate-[360deg]" />
-          <span className="hidden sm:inline">Pitch<span className="text-gradient">IQ</span></span>
-        </Link>
-        <div className="flex gap-1 overflow-x-auto">
-          {LINKS.map(([href, label, icon]) => {
-            const active = href === "/" ? path === "/" : path.startsWith(href) || (href === "/matches" && path.startsWith("/match/"));
-            return (
-              <Link
-                key={href} href={href}
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition ${active ? "bg-emerald-400 text-slate-950" : "text-slate-300 hover:bg-white/10"}`}
-              >
-                <Icon name={icon} size={15} />
-                {label}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-    </nav>
-  );
-}
 
 const noop = () => () => {};
 const useMounted = () => useSyncExternalStore(noop, () => true, () => false);

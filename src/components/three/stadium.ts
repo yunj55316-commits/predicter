@@ -97,7 +97,7 @@ function crowd() {
   const rnd = seeded(7);
   const pos: number[] = [];
   const col: number[] = [];
-  const palette = [0x34d399, 0x818cf8, 0xe2e8f0, 0xfbbf24, 0x334155, 0x475569, 0x1e293b].map((c) => new THREE.Color(c));
+  const palette = [0x3b9dff, 0xfacc15, 0xe2e8f0, 0xfbbf24, 0x334155, 0x475569, 0x1e293b].map((c) => new THREE.Color(c));
   for (let i = 0; i < 5200; i++) {
     const row = Math.floor(rnd() * 12);
     const long = rnd() < 0.62;

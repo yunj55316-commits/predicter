@@ -7,7 +7,7 @@ import { Icon } from "../icons";
 import { buildStadium, confetti, player } from "./stadium";
 import { useStage } from "./useStage";
 
-const KEY = "pitchiq-intro";
+const KEY = "fic-intro";
 const LENGTH = 11;
 const smooth = (a: number, b: number, t: number) => THREE.MathUtils.smoothstep(t, a, b);
 
@@ -17,7 +17,7 @@ function Scene({ captions, onEnd }: { captions: string[]; onEnd: () => void }) {
     scene.background = new THREE.Color(0x02040a);
     scene.fog = new THREE.Fog(0x02040a, 90, 260);
     const s = buildStadium(scene);
-    const striker = player(0x34d399);
+    const striker = player(0x3b9dff);
     const keeper = player(0xfbbf24);
     keeper.position.set(50, 0, 0.5);
     scene.add(striker, keeper);
@@ -51,7 +51,7 @@ function Scene({ captions, onEnd }: { captions: string[]; onEnd: () => void }) {
       keeper.position.y = Math.sin(dive * Math.PI) * 1.2;
       if (!scored && t > 6.85) {
         scored = true;
-        party.burst(net, 0x34d399);
+        party.burst(net, 0x3b9dff);
       }
       party.update(dt);
 
@@ -102,8 +102,8 @@ function Scene({ captions, onEnd }: { captions: string[]; onEnd: () => void }) {
         {beat === 3 && <p className="slam text-7xl font-black italic text-white sm:text-9xl">GOAL!</p>}
         {beat === 4 && (
           <div className="slam">
-            <p className="text-6xl font-black tracking-tight text-white sm:text-8xl">
-              Pitch<span className="text-gradient">IQ</span>
+            <p className="text-4xl font-black tracking-tight text-white sm:text-7xl">
+              Football <span className="text-gradient">Intelligence</span> Centre
             </p>
             <p className="mt-2 text-sm font-bold uppercase tracking-[0.35em] text-emerald-300">{captions[3]}</p>
           </div>
