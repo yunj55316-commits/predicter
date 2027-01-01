@@ -13,7 +13,10 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const q = (await searchParams).league ?? "E0";
   const code = CODES.includes(q) ? q : "E0";
   const [list, news] = await Promise.all([
-    getTransfers(code).catch((): Transfer[] => []),
+    getTransfers(code).catch((e): Transfer[] => {
+      console.error("Transfer feed failed", code, e);
+      return [];
+    }),
     getNews(code).catch((): Article[] => []),
   ]);
   const talk = news.filter((n) => /transfer|sign|loan|bid|deal|window|move/i.test(`${n.headline} ${n.description}`)).slice(0, 4);
