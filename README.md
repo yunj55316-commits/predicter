@@ -1,34 +1,44 @@
-# Football Intelligence Centre — free-first starter
+# PitchIQ — football predictions, odds and stats
 
-## Run locally
+Next.js (App Router) + PostgreSQL (Drizzle ORM). No API keys required.
+
+## Run it
+Needs Node.js 22+ and a PostgreSQL database.
+
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-# Add a football-data.org token if you have one
-uvicorn app.main:app --reload
+npm install
+cp .env.example .env      # set DATABASE_URL
+npx drizzle-kit push      # create the tables
+npm run build && npm start
 ```
-Open http://127.0.0.1:8000. API docs: http://127.0.0.1:8000/docs
 
-## Included
-- FastAPI backend and SQLite storage
-- football-data.org fixture ingestion adapter (token required; coverage varies)
-- Historical CSV importer using common football-data.co.uk columns
-- Team form endpoint
-- Poisson goals model with transparent fallback and confidence warnings
-- Polished responsive dashboard
-- Prediction audit table and metrics endpoint
+Open http://localhost:3000. The first visit downloads two seasons of results, so it takes longer.
+Hosting needs a Node server and Postgres; GitHub Pages cannot run it.
 
-## Endpoints
-`GET /health`, `GET /api/fixtures`, `GET /api/teams/{team}/form`,
-`POST /api/predict`, `POST /api/ingest/football-data`,
-`POST /api/ingest/csv`, `GET /api/model/metrics`.
+## Pages
+- **Home** – strongest picks, price gaps, live countdowns
+- **Matches** – every upcoming fixture with probabilities; each opens a full breakdown with
+  step-by-step reasoning, score chart, odds comparison, team and player stats
+- **Odds Scanner** – bookmaker prices against our fair odds
+- **Wins & Record** – walk-forward backtest, hit rate, profit/loss
+- **Team Stats**, **Players** (Premier League only), **Match Lab**
 
-## Scope and honest limitations
-This is a runnable starter, not a deployed global live-data service. Free API tiers have competition/rate limits. Player-level xG, xA, event data, injuries, line-ups and live odds require a provider that supplies those fields with suitable rights. The starter shows those fields as unavailable instead of inventing them. Do not bypass site terms or paywalls.
+## How predictions work
+A time-weighted attack/defence Poisson model (goals blended with xG, Dixon-Coles correction),
+then combined 25% model / 75% bookmaker consensus. The reasoning text is generated from these
+numbers by fixed rules; it is not a large language model.
 
-## Next production upgrades
-PostgreSQL, scheduled ingestion workers, provider-specific adapters, player/event schema,
-Dixon-Coles correction, Elo, xG models, calibrated ensemble, time-based backtesting,
-Brier score/log loss, monitoring and authentication.
+## Read this before betting
+In the backtest this system did **not** beat the bookmakers: its hit rate matched simply backing
+the favourite, and flat stakes on its "value" picks lost money. The Record page shows the current
+figures. Over/under picks are not backtested.
+
+The model weight was chosen after comparing values on the current season, so treat the backtest as,
+if anything, optimistic.
+
+## Data
+- Results, fixtures and odds: football-data.co.uk. Odds are periodic snapshots, not live.
+- Players and injuries: Fantasy Premier League feed (unofficial).
+
+Check each source's terms before public or commercial use. Data refreshes when a visit finds it
+more than 3 hours old. 18+ only.

@@ -1,7 +1,7 @@
-.venv/
-__pycache__/
-*.pyc
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
 .env
-*.db
-*.sqlite3
+.env*.local
 .DS_Store

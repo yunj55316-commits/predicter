@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Countdown, LocalTime } from "@/components/live";
+import { MatchAnalysis } from "@/components/MatchAnalysis";
+import { Crest } from "@/components/ui";
+import { getAnalysis } from "@/lib/data";
+import { LEAGUE_MAP } from "@/lib/leagues";
+
+export default async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const a = await getAnalysis();
+  const p = a.predictions.find((x) => x.fixture.id === id);
+  if (!p) {
+    const done = a.matches.find((m) => m.id === id);
+    if (!done) notFound();
+    return (
+      <div className="card p-10 text-center">
+        <p className="text-sm text-slate-400">Full time · {done.date}</p>
+        <h1 className="mt-2 text-3xl font-black text-white">{done.home} {done.hg}-{done.ag} {done.away}</h1>
+        <Link href="/record" className="mt-4 inline-block font-bold text-emerald-300">See how we did →</Link>
+      </div>
+    );
+  }
+  const f = p.fixture;
+  const league = LEAGUE_MAP[f.league];
+  return (
+    <>
+      <header className="card rise mb-4 p-6 text-center">
+        <p className="text-xs text-slate-400">{league.flag} {league.name} · <LocalTime iso={f.kickoff.toISOString()} />{f.referee ? ` · Ref: ${f.referee}` : ""}</p>
+        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div className="grid justify-items-center gap-2"><Crest name={f.home} size={64} /><h1 className="text-lg font-black text-white sm:text-2xl">{f.home}</h1></div>
+          <div>
+            <p className="text-2xl font-black text-slate-500">VS</p>
+            <p className="mt-1 text-sm font-bold text-emerald-300"><Countdown iso={f.kickoff.toISOString()} /></p>
+          </div>
+          <div className="grid justify-items-center gap-2"><Crest name={f.away} size={64} /><h2 className="text-lg font-black text-white sm:text-2xl">{f.away}</h2></div>
+        </div>
+      </header>
+      <MatchAnalysis a={a} p={p} />
+    </>
+  );
+}
