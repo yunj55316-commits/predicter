@@ -7,8 +7,8 @@ import {
   valueBets, VALUE_EDGE, type eloRatings, type LeagueFit, type Match, type Probs, type ScoreModel, type Value,
 } from "./model";
 import {
-  combine, ENGINES, eloProbs, formProbs, venueProbs, learnWeights, PRIOR_WEIGHTS, scoreEngine, shotsHistory, teamKey, walkRatings,
-  type EngineProbs, type EngineScore, type FormState, type Sample, type Weights,
+  combine, ENGINES, eloProbs, formProbs, venueProbs, PRIOR_WEIGHTS, piProbs, scoreEngine, shotsHistory, teamKey, walkRatings,
+  type EngineProbs, type EngineScore, type FormState, type PiRating, type Sample, type Weights,
 } from "./engines";
 import { calibrate, fitLambdas, type Three } from "./sim";
 import { getMeta, seasonCodes, syncAll, type Player, type SyncInfo } from "./sync";
@@ -62,13 +62,14 @@ export type Analysis = {
   players: Player[];
   shotFits: Map<string, LeagueFit>;
   form: Map<string, FormState>;
+  pi: Map<string, PiRating>;
   weights: Weights;
   atHome: Map<string, FormState>;
   onRoad: Map<string, FormState>;
   scores: EngineScore[];
 };
 
-type Context = Pick<Analysis, "fits" | "shotFits" | "elo" | "form" | "weights" | "atHome" | "onRoad">;
+type Context = Pick<Analysis, "fits" | "shotFits" | "elo" | "pi" | "form" | "weights" | "atHome" | "onRoad">;
 
 export function predictPair(ctx: Context, fixture: Fixture): Prediction {
   const { league, home, away } = fixture;
@@ -82,6 +83,7 @@ export function predictPair(ctx: Context, fixture: Fixture): Prediction {
     goals: three(score.probs),
     shots: three(shots),
     elo: eloProbs(ctx.elo.rating.get(hk) ?? 1500, ctx.elo.rating.get(ak) ?? 1500),
+    pi: piProbs((ctx.pi.get(hk)?.home ?? -(LEAGUE_MAP[league].tier - 1) * 0.6) - (ctx.pi.get(ak)?.away ?? -(LEAGUE_MAP[league].tier - 1) * 0.6)),
     form: formProbs(ctx.form.get(hk) ?? [], ctx.form.get(ak) ?? []),
     venue: venueProbs(ctx.atHome.get(hk) ?? [], ctx.onRoad.get(ak) ?? []),
   };
@@ -115,8 +117,8 @@ export function predictPair(ctx: Context, fixture: Fixture): Prediction {
 const three = (p: Probs): Three => ({ H: p.H, D: p.D, A: p.A });
 
 /**
- * Walk-forward test: every match is predicted using only results from earlier weeks, and the
- * engine weights used for a week are learned only from the weeks before it.
+ * Walk-forward test: every match is predicted using only results from earlier weeks. The engine
+ * weights are fixed and were tuned on seasons before the one being tested.
  */
 function backtest(all: Match[], season: string, prevTier: Map<string, number>, ratings: ReturnType<typeof walkRatings>) {
   type Row = { m: Match; week: number; engines: EngineProbs; model: Probs; market: Partial<Probs> };
@@ -152,7 +154,7 @@ function backtest(all: Match[], season: string, prevTier: Map<string, number>, r
   const settled: Settled[] = [];
   const samples: Sample[] = [];
   const mine: { p: Three; result: "H" | "D" | "A" }[] = [];
-  let weights = PRIOR_WEIGHTS;
+  const weights = PRIOR_WEIGHTS;
   const weeks = [...Map.groupBy(rowsOut, (r) => r.week)].sort((a, b) => a[0] - b[0]);
   for (const [, group] of weeks) {
     for (const { m, engines, model, market } of group) {
@@ -178,7 +180,6 @@ function backtest(all: Match[], season: string, prevTier: Map<string, number>, r
       });
     }
     samples.push(...group.map((r) => ({ engines: r.engines, result: outcome(r.m.hg, r.m.ag) })));
-    weights = learnWeights(samples, weights);
   }
 
   // Compare every engine on the same matches: the ones that had bookmaker prices.
@@ -218,6 +219,7 @@ async function build(key: string): Promise<Base> {
   return {
     key, season, matches: all, fits, shotFits,
     elo: ratings.elo,
+    pi: ratings.pi,
     form: ratings.form,
     atHome: ratings.atHome,
     onRoad: ratings.onRoad,

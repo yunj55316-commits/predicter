@@ -8,9 +8,9 @@ import { LEAGUE_MAP } from "@/lib/leagues";
 
 const CODES = ["E0", "SP1", "I1", "D1", "F1", "E1"];
 
-export default async function TransfersPage({ searchParams }: { searchParams: Promise<{ league?: string }> }) {
+export default async function TransfersPage({ searchParams }: { searchParams: Promise<{ league?: string; all?: string }> }) {
   await connection();
-  const q = (await searchParams).league ?? "E0";
+  const { league: q = "E0", all } = await searchParams;
   const code = CODES.includes(q) ? q : "E0";
   const [list, news] = await Promise.all([
     getTransfers(code).catch((e): Transfer[] => {
@@ -19,6 +19,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     }),
     getNews(code).catch((): Article[] => []),
   ]);
+  const limit = all ? list.length : 20;
   const talk = news.filter((n) => /transfer|sign|loan|bid|deal|window|move/i.test(`${n.headline} ${n.description}`)).slice(0, 4);
   // eslint-disable-next-line react-hooks/purity
   const old = list.length > 0 && Date.now() - Date.parse(list[0].date) > 60 * 86_400_000;
@@ -26,7 +27,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageTitle kicker="Transfers" title={`${LEAGUE_MAP[code].name} transfer centre`} sub="Moves listed by ESPN, newest first, with current transfer headlines." />
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="chips mb-4 flex flex-wrap gap-2">
         {CODES.map((c) => (
           <Link key={c} href={`/transfers?league=${c}`} className={`chip ${c === code ? "chip-on" : ""}`}>{LEAGUE_MAP[c].name}</Link>
         ))}
@@ -48,7 +49,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       )}
       {list.length ? (
         <ul className="grid gap-2.5 lg:grid-cols-2">
-          {list.map((t, i) => (
+          {list.slice(0, limit).map((t, i) => (
             <li key={`${t.player}-${t.date}-${i}`} className="panel lift rise p-3.5" style={{ animationDelay: `${Math.min(i, 12) * 0.04}s` }}>
               <div className="flex items-center justify-between gap-2">
                 <b className="truncate text-white">{t.player}</b>
@@ -64,6 +65,11 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
           ))}
         </ul>
       ) : <Empty text="The transfer feed has nothing for this league right now." />}
+      {list.length > limit && (
+        <div className="mt-4 text-center">
+          <Link href={`/transfers?league=${code}&all=1`} scroll={false} className="btn-ghost">Show all {list.length} moves</Link>
+        </div>
+      )}
     </>
   );
 }

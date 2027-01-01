@@ -16,6 +16,7 @@ import {
   type Result,
 } from "@/lib/insights";
 import { LEAGUE_MAP } from "@/lib/leagues";
+import { starNames } from "@/lib/stars";
 import { summarise } from "@/lib/summary";
 import { markets } from "@/lib/sim";
 
@@ -109,7 +110,8 @@ async function MatchDashboard({ a, p, list, query }: { a: Analysis; p: Predictio
   const value = p.best && (p.best.market === "H" || p.best.market === "D" || p.best.market === "A") ? p.best : null;
   const price = (k: "H" | "D" | "A") => p.values.find((v) => v.market === k)?.odds;
   const cut = {
-    home: { name: home, color: homeColor }, away: { name: away, color: awayColor },
+    home: { name: home, color: homeColor, stars: starNames(a.players, home) },
+    away: { name: away, color: awayColor, stars: starNames(a.players, away) },
     score, competition: info.name, chances: p.ours,
   };
 
@@ -381,10 +383,10 @@ async function MatchDashboard({ a, p, list, query }: { a: Analysis; p: Predictio
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <div className="hero-actions mt-4">
                 <CutsceneButton {...cut} />
-                <Link href={`/match/${p.fixture.id}`} className="btn-ghost"><Icon name="play" /> 3D simulator & full analysis</Link>
-                <Intro captions={[`${a.matches.length.toLocaleString("en-GB")} results analysed`, "Six engines. One call.", `${a.predictions.length} matches on the board`, "Analyse • Predict • Win"]} />
+                <Link href={`/match/${p.fixture.id}`} className="btn-ghost"><Icon name="play" /> <span className="sm:hidden">Full analysis</span><span className="hidden sm:inline">3D simulator & full analysis</span></Link>
+                <Intro captions={[`${a.matches.length.toLocaleString("en-GB")} results analysed`, "Seven engines. One call.", `${a.predictions.length} matches on the board`, "Analyse • Predict • Win"]} />
               </div>
             </div>
           </section>
@@ -430,7 +432,7 @@ async function MatchDashboard({ a, p, list, query }: { a: Analysis; p: Predictio
 
       {[
         { title: "Strongest picks", sub: "Highest win probability", list: strongest },
-        { title: "Best value", sub: `Biggest gaps between price and our odds. Warning: 1X2 gaps like these returned ${(roi * 100).toFixed(1)}% in this season's backtest.`, list: valued },
+        { title: "Best value", sub: `Biggest gaps between price and our odds. Warning: 1X2 gaps like these returned ${(roi * 100).toFixed(1)}% in this season's backtest, which is not proof of an edge.`, list: valued },
       ].map((sec) => sec.list.length > 0 && (
         <section key={sec.title} className="pt-4">
           <div className="mb-3 flex items-end justify-between gap-3">

@@ -44,6 +44,21 @@ export default async function RecordPage() {
         Reality check: flat 1-unit stakes on value bets would have {s.profit >= 0 ? "made" : "lost"} <b className={s.profit >= 0 ? "text-emerald-300" : "text-rose-300"}>{Math.abs(s.profit).toFixed(1)} units</b> ({s.betWins} of {s.bets} won).
         This assumes you got the best price every time. Past results do not predict profit.
       </p>
+      <Panel title="How often confident picks win" sub="Only picks at or above each confidence level, this season">
+        <div className="grid grid-cols-3 gap-2 text-center sm:gap-3">
+          {[0.5, 0.6, 0.7].map((t) => {
+            const tier = summarise(a.settled.filter((r) => r.prob >= t));
+            return (
+              <div key={t} className="rounded-xl bg-white/5 p-3">
+                <p className="text-[11px] font-bold uppercase text-slate-400">{t * 100}%+ picks</p>
+                <p className="mt-1 text-2xl font-black tabular-nums text-amber-300 sm:text-3xl">{tier.n ? pct(tier.hit) : "–"}</p>
+                <p className="text-[11px] text-slate-500">{tier.wins} of {tier.n} won</p>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Higher confidence wins more often but pays shorter odds. It is not a guarantee or a profit edge.</p>
+      </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Profit / loss over the season" sub="Units, value bets at 1 unit each">
           <Lines zero series={[{ name: "Value bets", color: s.profit >= 0 ? "#3b9dff" : "#fb7185", points: cumulative(a.settled, (r) => r.value?.profit ?? 0) }]} />

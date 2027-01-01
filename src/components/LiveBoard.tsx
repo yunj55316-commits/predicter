@@ -51,7 +51,7 @@ export function LiveBoard({ leagues }: { leagues: { code: string; name: string; 
   const list = data[code] ?? [];
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
+      <div className="chips flex flex-wrap gap-2">
         {leagues.map((l) => (
           <button key={l.code} onClick={() => setCode(l.code)} className={`chip ${l.code === code ? "chip-on" : ""}`}>
             {l.name}

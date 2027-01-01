@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { Alive } from "@/components/Alive";
@@ -11,8 +11,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   icons: { icon: "/icon.svg" },
   title: "Football Intelligence Centre — Predictions, Live Scores & Stats",
-  description: "Six-engine match predictions, live scores, crests, odds, player analytics and an honest track record.",
+  description: "Seven-engine match predictions, live scores, crests, odds, player analytics and an honest track record.",
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#050b24" };
 
 const PREFS = `try{if(localStorage.getItem("fic-calm")==="1")document.documentElement.dataset.calm="1"}catch(e){}`;
 

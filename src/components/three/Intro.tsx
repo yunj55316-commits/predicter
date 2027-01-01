@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { Icon } from "../icons";
-import { buildStadium, confetti, player } from "./stadium";
+import { animatePlayer, createPlayer } from "./players";
+import { buildStadium, confetti } from "./stadium";
 import { useStage } from "./useStage";
 
 const KEY = "fic-intro";
@@ -17,8 +18,8 @@ function Scene({ captions, onEnd }: { captions: string[]; onEnd: () => void }) {
     scene.background = new THREE.Color(0x02040a);
     scene.fog = new THREE.Fog(0x02040a, 90, 260);
     const s = buildStadium(scene);
-    const striker = player(0x3b9dff);
-    const keeper = player(0xfbbf24);
+    const striker = createPlayer(scene, { color: 0x3b9dff, number: 9 });
+    const keeper = createPlayer(scene, { color: 0xfbbf24, number: 1, keeper: true });
     keeper.position.set(50, 0, 0.5);
     scene.add(striker, keeper);
     const party = confetti(scene, 700);
@@ -39,7 +40,7 @@ function Scene({ captions, onEnd }: { captions: string[]; onEnd: () => void }) {
 
       // run-up, strike, flight
       const run = smooth(4.4, 5.5, t);
-      striker.position.set(THREE.MathUtils.lerp(18, 24.6, run), Math.abs(Math.sin(run * 14)) * 0.35, THREE.MathUtils.lerp(9, 6.5, run));
+      striker.position.set(THREE.MathUtils.lerp(18, 24.6, run), 0, THREE.MathUtils.lerp(9, 6.5, run));
       const fly = smooth(5.5, 6.9, t);
       s.ball.position.lerpVectors(spot, net, fly);
       s.ball.position.y += Math.sin(fly * Math.PI) * 4;
@@ -47,8 +48,8 @@ function Scene({ captions, onEnd }: { captions: string[]; onEnd: () => void }) {
       s.ball.rotation.z -= fly > 0 && fly < 1 ? dt * 18 : 0;
       const dive = smooth(5.9, 6.8, t);
       keeper.position.z = 0.5 + dive * 2.2;
-      keeper.rotation.x = dive * 1.2;
-      keeper.position.y = Math.sin(dive * Math.PI) * 1.2;
+      animatePlayer(striker, t, dt, t > 5.25 && t < 6.2 ? { kind: "kick", u: (t - 5.25) / 0.95 } : t > 7 ? { kind: "celebrate", u: t } : { kind: "auto" }, spot);
+      animatePlayer(keeper, t, dt, t > 5.9 ? { kind: "dive", u: dive, side: -1 } : { kind: "auto" }, spot);
       if (!scored && t > 6.85) {
         scored = true;
         party.burst(net, 0x3b9dff);

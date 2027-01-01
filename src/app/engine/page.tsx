@@ -27,7 +27,7 @@ export default async function EnginePage() {
 
   return (
     <div className="space-y-4">
-      <PageTitle kicker="Prediction engine" title="Six engines, one call" sub="Each engine predicts every match on its own. The blend learns how much to trust each one from past results only, week by week." />
+      <PageTitle kicker="Prediction engine" title="Seven engines, one call" sub="Each engine predicts every match on its own. Blend weights were tuned on the 2023-25 seasons and checked on later ones. Priced matches lean on the bookmaker consensus because nothing beat it." />
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
         <Panel title={<Title icon="cpu">Current weights</Title>} sub="How much each engine counts today">

@@ -159,6 +159,27 @@ export function buildStadium(scene: THREE.Scene) {
     });
   }
 
+  // pitch-side advertising boards
+  const boardMap = canvasTexture(1024, 64, (c) => {
+    c.fillStyle = "#081a4a";
+    c.fillRect(0, 0, 1024, 64);
+    c.font = "900 34px system-ui, sans-serif";
+    c.textBaseline = "middle";
+    c.fillStyle = "#7dd3fc";
+    c.fillText("FOOTBALL INTELLIGENCE", 30, 34);
+    c.fillStyle = "#fde047";
+    c.fillText("18+ PLAY RESPONSIBLY", 590, 34);
+  });
+  boardMap.wrapS = THREE.RepeatWrapping;
+  boardMap.repeat.x = 3;
+  const boardMat = new THREE.MeshBasicMaterial({ map: boardMap });
+  for (const [w, x, z, turn] of [[108, 0, -37, 0], [108, 0, 37, Math.PI], [70, -58, 0, Math.PI / 2], [70, 58, 0, -Math.PI / 2]]) {
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.6), boardMat);
+    board.position.set(x, 0.8, z);
+    board.rotation.y = turn;
+    scene.add(board);
+  }
+
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.75, 24, 16), new THREE.MeshStandardMaterial({ map: ballTexture(), emissive: 0x222222 }));
   ball.position.set(0, 0.75, 0);
   scene.add(ball);
@@ -193,7 +214,7 @@ export function confetti(scene: THREE.Scene, count = 500) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.9, vertexColors: true, transparent: true, opacity: 0 }));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.45, vertexColors: true, transparent: true, opacity: 0 }));
   points.frustumCulled = false;
   scene.add(points);
   let life = 0;

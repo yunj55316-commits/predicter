@@ -1,5 +1,6 @@
 /** The individual prediction engines and the ensemble that combines them. */
-import { countryOf, eloRatings, type Match } from "./model";
+import { LEAGUE_MAP } from "./leagues";
+import { countryOf, ELO_HOME, eloRatings, type Match } from "./model";
 import type { Three } from "./sim";
 
 export const ENGINES = [
@@ -7,6 +8,7 @@ export const ENGINES = [
   { id: "goals", name: "Goal model", color: "#34d399", desc: "Dixon-Coles Poisson on goals blended with xG, recent games weighted more." },
   { id: "shots", name: "Shot pressure", color: "#22d3ee", desc: "The same Poisson fit, driven only by shots on target." },
   { id: "elo", name: "Power rating", color: "#a78bfa", desc: "Elo ratings updated after every result, with home advantage." },
+  { id: "pi", name: "Pi-rating", color: "#f472b6", desc: "Separate home and away strength on a goal-difference scale, updated after every game." },
   { id: "form", name: "Momentum", color: "#fb7185", desc: "Points and goal difference over the last eight matches." },
   { id: "venue", name: "Home/away split", color: "#f97316", desc: "The home side's recent home games against the visitor's recent away games." },
 ] as const;
@@ -15,12 +17,17 @@ export type EngineId = (typeof ENGINES)[number]["id"];
 export type EngineProbs = Partial<Record<EngineId, Three>>;
 export type Weights = Record<EngineId, number>;
 
-export const PRIOR_WEIGHTS: Weights = { market: 0.68, goals: 0.14, shots: 0.06, elo: 0.07, form: 0.03, venue: 0.02 };
+/*
+ * Both weight sets were tuned on the 2023-24 and 2024-25 seasons and checked on 2025-26 onwards.
+ * With bookmaker prices the market carries nearly everything: no blend beat it by adding more.
+ */
+export const PRIOR_WEIGHTS: Weights = { market: 0.92, goals: 0.025, shots: 0.01, elo: 0.025, pi: 0.02, form: 0, venue: 0 };
+export const NO_MARKET_WEIGHTS: Weights = { market: 0, goals: 0.04, shots: 0.42, elo: 0.24, pi: 0.3, form: 0, venue: 0 };
 
 const KEYS = ["H", "D", "A"] as const;
 
 export function eloProbs(home: number, away: number): Three {
-  const diff = home - away + 60;
+  const diff = home - away + ELO_HOME;
   const exp = 1 / (1 + Math.pow(10, -diff / 400));
   const D = Math.min(0.29 * Math.exp(-((diff / 420) ** 2)), 2 * Math.min(exp, 1 - exp) * 0.95);
   return { H: exp - D / 2, D, A: 1 - exp - D / 2 };
@@ -55,7 +62,8 @@ export function walkRatings(all: Match[]) {
   const elo = eloRatings(all);
   const seen = new Map<string, number>();
   const form = new Map<string, FormState>();
-  const before = new Map<string, { elo: Three; form: Three; venue: Three }>();
+  const before = new Map<string, { elo: Three; pi: Three; form: Three; venue: Three }>();
+  const pi = new Map<string, PiRating>();
   const atHome = new Map<string, FormState>();
   const onRoad = new Map<string, FormState>();
   const sorted = [...all].sort((a, b) => a.date.localeCompare(b.date));
@@ -70,7 +78,15 @@ export function walkRatings(all: Match[]) {
     const af = form.get(ak) ?? [];
     const hh = atHome.get(hk) ?? [];
     const ar = onRoad.get(ak) ?? [];
-    before.set(m.id, { elo: eloProbs(rating(hk) ?? 1500, rating(ak) ?? 1500), form: formProbs(hf, af), venue: venueProbs(hh, ar) });
+    const start = -(LEAGUE_MAP[m.league].tier - 1) * 0.6;
+    const ph = pi.get(hk) ?? { home: start, away: start };
+    const pa = pi.get(ak) ?? { home: start, away: start };
+    const expected = ph.home - pa.away;
+    const miss = m.hg - m.ag - expected;
+    const step = PI_LEARN * Math.sign(miss) * PI_CAP * Math.log10(1 + Math.abs(miss));
+    pi.set(hk, { home: ph.home + step, away: ph.away + step * PI_CROSS });
+    pi.set(ak, { away: pa.away - step, home: pa.home - step * PI_CROSS });
+    before.set(m.id, { pi: piProbs(expected), elo: eloProbs(rating(hk) ?? 1500, rating(ak) ?? 1500), form: formProbs(hf, af), venue: venueProbs(hh, ar) });
     seen.set(hk, (seen.get(hk) ?? -1) + 1);
     seen.set(ak, (seen.get(ak) ?? -1) + 1);
     const pts = (a: number, b: number) => (a > b ? 3 : a === b ? 1 : 0);
@@ -79,7 +95,7 @@ export function walkRatings(all: Match[]) {
     atHome.set(hk, [...hh, { pts: pts(m.hg, m.ag), gd: m.hg - m.ag }].slice(-10));
     onRoad.set(ak, [...ar, { pts: pts(m.ag, m.hg), gd: m.ag - m.hg }].slice(-10));
   }
-  return { elo, form, atHome, onRoad, before };
+  return { elo, pi, form, atHome, onRoad, before };
 }
 
 /** Replaces goals with a shots-on-target estimate so the goal model measures pressure instead. */
@@ -100,46 +116,40 @@ export function shotsHistory(rows: Match[]): Match[] {
   }));
 }
 
-export function combine(engines: EngineProbs, weights: Weights): Three {
+export function combine(engines: EngineProbs, weights: Weights = PRIOR_WEIGHTS): Three {
+  const priced = !!engines.market;
+  const w = priced ? weights : NO_MARKET_WEIGHTS;
   const out = { H: 0, D: 0, A: 0 };
   let total = 0;
   for (const { id } of ENGINES) {
     const p = engines[id];
     if (!p) continue;
-    total += weights[id];
-    for (const k of KEYS) out[k] += weights[id] * p[k];
+    total += w[id];
+    for (const k of KEYS) out[k] += w[id] * p[k];
   }
-  for (const k of KEYS) out[k] /= total || 1;
+  // averaging blurs the favourite, so sharpen by the amount measured on past seasons
+  const sharp = priced ? 1.03 : 1.16;
+  for (const k of KEYS) out[k] = (out[k] / (total || 1)) ** sharp;
+  const z = out.H + out.D + out.A;
+  for (const k of KEYS) out[k] /= z;
   return out;
 }
 
 export type Sample = { engines: EngineProbs; result: "H" | "D" | "A" };
 
-/**
- * Learns engine weights by lowering log loss on past matches only (exponentiated gradient),
- * with a pull back towards the starting weights so a short run cannot swing them wildly.
- */
-export function learnWeights(samples: Sample[], start: Weights): Weights {
-  const priced = samples.filter((s) => s.engines.market);
-  if (priced.length < 150) return start;
-  const w = { ...start };
-  for (let it = 0; it < 25; it++) {
-    const grad: Weights = { market: 0, goals: 0, shots: 0, elo: 0, form: 0, venue: 0 };
-    for (const s of priced) {
-      let mix = 0;
-      for (const { id } of ENGINES) mix += w[id] * (s.engines[id]?.[s.result] ?? 0);
-      for (const { id } of ENGINES) grad[id] -= (s.engines[id]?.[s.result] ?? 0) / Math.max(mix, 1e-6);
-    }
-    let total = 0;
-    for (const { id } of ENGINES) {
-      const g = grad[id] / priced.length + 0.01 * Math.log(w[id] / PRIOR_WEIGHTS[id]);
-      w[id] = Math.max(0.01, w[id] * Math.exp(-0.8 * g));
-      total += w[id];
-    }
-    for (const { id } of ENGINES) w[id] /= total;
-  }
-  return w;
+const PI_LEARN = 0.04;
+const PI_CROSS = 0.8;
+const PI_CAP = 4;
+
+/** Maps an expected goal difference to home / draw / away (ordered logistic, fitted on past seasons). */
+export function piProbs(diff: number): Three {
+  const sig = (v: number) => 1 / (1 + Math.exp(-v));
+  const A = sig(-0.74 - 1.02 * diff);
+  const notH = sig(0.46 - 1.02 * diff);
+  return { H: 1 - notH, D: notH - A, A };
 }
+
+export type PiRating = { home: number; away: number };
 
 export type EngineScore = { id: EngineId | "ensemble"; n: number; hit: number; brier: number; logLoss: number };
 

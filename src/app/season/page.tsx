@@ -34,7 +34,7 @@ export default async function SeasonPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-4">
       <PageTitle kicker="Season simulator" title={`How ${LEAGUE_MAP[league].name} could finish`} sub={`The remaining ${remaining.length} fixtures played ${RUNS.toLocaleString("en-GB")} times with the goal model. Playoffs and points deductions are not included.`} />
-      <div className="flex flex-wrap gap-2">
+      <div className="chips flex flex-wrap gap-2">
         {SUPPORTED.map((l) => (
           <Link key={l.code} href={`/season?league=${l.code}`} className={`chip ${l.code === league ? "chip-on" : ""}`}>{l.flag} {l.name}</Link>
         ))}

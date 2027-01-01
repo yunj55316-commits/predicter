@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { Icon } from "./icons";
 import { LocalTime, RefreshButton } from "./live";
 
@@ -66,6 +66,30 @@ function SideNav({ updated, close }: { updated: string | null; close: () => void
   );
 }
 
+const TABS = [
+  ["/", "Home", "dashboard"],
+  ["/matches", "Matches", "ball"],
+  ["/live", "Live", "live"],
+  ["/record", "Record", "trophy"],
+];
+
+function TabBar({ more }: { more: () => void }) {
+  const path = usePathname();
+  return (
+    <nav className="tabbar lg:hidden" aria-label="Quick navigation">
+      {TABS.map(([href, label, icon]) => {
+        const active = href === "/" ? path === "/" : path.startsWith(href) || (href === "/matches" && path.startsWith("/match/"));
+        return (
+          <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`tab ${active ? "tab-on" : ""}`}>
+            <Icon name={icon} size={21} /> {label}
+          </Link>
+        );
+      })}
+      <button className="tab" onClick={more}><Icon name="menu" size={21} /> More</button>
+    </nav>
+  );
+}
+
 function Filters() {
   const router = useRouter();
   const path = usePathname();
@@ -105,6 +129,17 @@ function Filters() {
 
 export function Shell({ children, updated }: { children: ReactNode; updated: string | null }) {
   const [open, setOpen] = useState(false);
+  const path = usePathname();
+  // keep the selected chip visible when a chip row scrolls sideways on phones
+  useEffect(() => {
+    const id = setTimeout(() => {
+      document.querySelectorAll<HTMLElement>(".chips").forEach((row) => {
+        const on = row.querySelector<HTMLElement>(".chip-on");
+        if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - row.clientWidth / 2 + on.clientWidth / 2;
+      });
+    }, 150);
+    return () => clearTimeout(id);
+  });
   return (
     <div className="lg:pl-56">
       {open && <button aria-label="Close menu" className="fixed inset-0 z-30 bg-black/70 lg:hidden" onClick={() => setOpen(false)} />}
@@ -116,7 +151,8 @@ export function Shell({ children, updated }: { children: ReactNode; updated: str
         <button className="text-white lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Icon name="menu" size={24} /></button>
         <p className="mr-auto flex min-w-0 items-center gap-2.5 text-sm font-bold text-white sm:text-base">
           <svg aria-hidden viewBox="0 0 24 24" className="bolt h-6 w-6 shrink-0"><path d="M14 1 4 14h7l-2 9 11-14h-7l1-8Z" fill="#facc15" /></svg>
-          <span className="truncate">The Ultimate Football Prediction Engine</span>
+          <span className="truncate sm:hidden">Football Intelligence</span>
+          <span className="hidden truncate sm:inline">The Ultimate Football Prediction Engine</span>
         </p>
         <div className="hidden items-center gap-2 sm:flex">
           <Suspense><Filters /></Suspense>
@@ -125,14 +161,15 @@ export function Shell({ children, updated }: { children: ReactNode; updated: str
           <Icon name="user" size={18} />
         </Link>
       </header>
-      <div className="flex gap-2 px-3 pt-3 sm:hidden"><Suspense><Filters /></Suspense></div>
+      {path === "/" && <div className="flex gap-2 px-3 pt-3 sm:hidden"><Suspense><Filters /></Suspense></div>}
 
       <main className="mx-auto max-w-[1500px] overflow-x-clip px-3 py-4 sm:px-5">{children}</main>
-      <footer className="mx-auto max-w-[1500px] px-5 pb-10 text-xs leading-relaxed text-slate-500">
+      <footer className="mx-auto max-w-[1500px] px-5 pb-28 text-xs leading-relaxed lg:pb-10 leading-relaxed text-slate-500">
         Predictions are statistical estimates, not guarantees. Odds are a snapshot and change — check the bookmaker before betting.
         18+ only. Only bet what you can afford to lose. Help: BeGambleAware.org · 0808 8020 133 (GB).
         <br />Data: football-data.co.uk, ESPN and the Fantasy Premier League feed. Club badges belong to their owners.
       </footer>
+      <TabBar more={() => setOpen(true)} />
     </div>
   );
 }

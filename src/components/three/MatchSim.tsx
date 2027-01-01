@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { resultFrom, sampleMatch, seeded, type SimMatch } from "@/lib/sim";
 import { Icon } from "../icons";
-import { buildStadium, confetti, player } from "./stadium";
+import { animatePlayer, createPlayer } from "./players";
+import { buildStadium, confetti } from "./stadium";
 import { useStage } from "./useStage";
 
 // 4-3-3 for the side attacking towards +x
@@ -25,9 +26,14 @@ function Pitch3D({ sim, live, onMinute, onGoal }: {
     const rnd = seeded(sim.goals.reduce((a, g) => a * 31 + g.minute, 11));
     const teams = (["H", "A"] as const).map((side) =>
       SHAPE.map(([x, z], i) => {
-        const p = player(i === 0 ? 0xfbbf24 : COLORS[side]);
+        const p = createPlayer(scene, {
+          color: i === 0 ? (side === "H" ? 0x22c55e : 0xf97316) : COLORS[side],
+          number: [1, 2, 5, 6, 3, 8, 4, 10, 7, 9, 11][i],
+          keeper: i === 0,
+          seed: (side === "H" ? 0 : 100) + i,
+        });
         const dir = side === "H" ? 1 : -1;
-        p.userData = { x: x * dir, z: z * dir, i };
+        Object.assign(p.userData, { x: x * dir, z: z * dir, i });
         p.position.set(x * dir, 0, z * dir);
         scene.add(p);
         return p;
@@ -59,8 +65,7 @@ function Pitch3D({ sim, live, onMinute, onGoal }: {
       party.update(step);
       if (celebrate > 0) {
         celebrate -= step;
-        teams[scorer === "H" ? 0 : 1].forEach((p, i) => (p.position.y = Math.abs(Math.sin(t * 9 + i)) * 1.6));
-        if (celebrate <= 0) {
+                if (celebrate <= 0) {
           s.ball.position.set(0, 0.75, 0);
           pass(teams[scorer === "H" ? 1 : 0][9], 0.5);
           shot = null;
@@ -133,9 +138,18 @@ function Pitch3D({ sim, live, onMinute, onGoal }: {
       s.ball.rotation.x += step * 10;
 
       focus += (s.ball.position.x - focus) * Math.min(1, dt * 2);
-      const far = camera.aspect < 1.2 ? 1.5 : 1;
-      camera.position.set(focus * 0.55, (celebrate > 0 ? 30 : 47) * far, (celebrate > 0 ? 50 : 68) * far);
-      camera.lookAt(focus * 0.7, 0, 0);
+      // on narrow screens stay close and pan with the ball rather than shrinking the whole pitch
+      const narrow = camera.aspect < 1.2;
+      const far = narrow ? 0.82 : 1;
+      const pan = narrow ? 0.95 : 0.55;
+      camera.position.set(focus * pan, (celebrate > 0 ? 30 : 47) * far, (celebrate > 0 ? 50 : 68) * far);
+      s.ball.scale.setScalar(0.75);
+      teams.forEach((team, side) =>
+        team.forEach((p, i) =>
+          animatePlayer(p, t, step, celebrate > 0 ? (side === (scorer === "H" ? 0 : 1) ? { kind: "celebrate", u: t + i, style: i === 9 ? 1 : 0 } : { kind: "dejected" }) : { kind: "auto" }, s.ball.position),
+        ),
+      );
+      camera.lookAt(focus * (narrow ? 0.95 : 0.7), 0, 0);
 
       if (Math.floor(L.minute) !== reported) onMinute((reported = Math.floor(L.minute)));
     };

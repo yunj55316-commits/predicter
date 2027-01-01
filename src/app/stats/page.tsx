@@ -13,7 +13,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageTitle kicker="Team stats" title={`${LEAGUE_MAP[league].name} table`} sub="This season, calculated from results. Points deductions are not included." />
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="chips mb-4 flex flex-wrap gap-2">
         {LEAGUES.map((l) => (
           <Link key={l.code} href={`/stats?league=${l.code}`} className={`rounded-full px-3 py-1 text-xs font-bold ${l.code === league ? "bg-emerald-400 text-slate-950" : "bg-white/5 text-slate-300 hover:bg-white/15"}`}>
             {l.flag} {l.name}

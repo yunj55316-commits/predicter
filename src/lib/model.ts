@@ -35,15 +35,32 @@ export function bestPrice(o: OddsMap, m: Market): number | undefined {
   return all.length ? Math.max(...all) : undefined;
 }
 
+/**
+ * Shin's method: removes the bookmaker margin while allowing for long shots being priced
+ * shorter than they should be. It scored better than simple scaling on 26,000 past matches.
+ */
+function shin(inv: number[]): number[] {
+  const book = inv.reduce((a, b) => a + b, 0);
+  const at = (z: number) => inv.map((q) => (Math.sqrt(z * z + (4 * (1 - z) * q * q) / book) - z) / (2 * (1 - z)));
+  let lo = 0, hi = 0.3;
+  for (let i = 0; i < 40; i++) {
+    const z = (lo + hi) / 2;
+    if (at(z).reduce((a, b) => a + b, 0) > 1) lo = z;
+    else hi = z;
+  }
+  const p = at(lo);
+  const total = p.reduce((a, b) => a + b, 0);
+  return p.map((x) => x / total);
+}
+
 /** Bookmaker consensus with the margin removed. */
 export function marketProbs(o: OddsMap): Partial<Probs> {
   const out: Partial<Probs> = {};
   const devig = (ms: Market[]) => {
     const prices = ms.map((m) => oddsFor(o, "Avg", m) ?? oddsFor(o, "B365", m));
     if (prices.some((p) => !p)) return;
-    const inv = prices.map((p) => 1 / p!);
-    const total = inv.reduce((a, b) => a + b, 0);
-    ms.forEach((m, i) => (out[m] = inv[i] / total));
+    const fair = shin(prices.map((p) => 1 / p!));
+    ms.forEach((m, i) => (out[m] = fair[i]));
   };
   devig(["H", "D", "A"]);
   devig(["O", "U"]);
@@ -67,8 +84,10 @@ export const countryOf = (league: string) => LEAGUE_MAP[league]?.country ?? leag
 /** Where each team played in the previous season, used as a prior for promoted / relegated sides. */
 export function previousTiers(all: Match[], currentSeason: string): Map<string, number> {
   const map = new Map<string, number>();
+  const previous = all.reduce((p, m) => (m.season < currentSeason && m.season > p ? m.season : p), "");
   for (const m of all) {
-    if (m.season === currentSeason) continue;
+    // only the season immediately before the current one says which division a side came from
+    if (m.season !== previous) continue;
     const tier = LEAGUE_MAP[m.league].tier;
     map.set(`${countryOf(m.league)}|${m.home}`, tier);
     map.set(`${countryOf(m.league)}|${m.away}`, tier);
@@ -84,14 +103,27 @@ export function fitLeague(
   prevTier: Map<string, number>,
   extraTeams: string[] = [],
 ): LeagueFit {
+  // goals per shot on target in this league, to put shots on the same scale as goals
+  let goals = 0, sot = 0;
+  for (const m of history)
+    if (m.hst != null && m.ast != null) {
+      goals += m.hg + m.ag;
+      sot += m.hst + m.ast;
+    }
+  const rate = sot ? goals / sot : 0.31;
+  // goals are noisy, so blend them with shots on target and (where published) xG
+  const strength = (g: number, xg: number | null, st: number | null) => {
+    const xw = xg != null ? 0.4 : 0;
+    return (0.5 - xw) * g + xw * (xg ?? 0) + 0.5 * (st != null ? st * rate : g);
+  };
   const rows = history.map((m) => {
     const days = Math.max(0, (asOf - Date.parse(m.date)) / DAY);
     return {
       h: m.home,
       a: m.away,
-      w: Math.pow(0.5, days / 200),
-      hg: m.hxg != null ? 0.6 * m.hg + 0.4 * m.hxg : m.hg,
-      ag: m.axg != null ? 0.6 * m.ag + 0.4 * m.axg : m.ag,
+      w: Math.pow(0.5, days / 300),
+      hg: strength(m.hg, m.hxg, m.hst),
+      ag: strength(m.ag, m.axg, m.ast),
     };
   });
   const W = rows.reduce((s, r) => s + r.w, 0);
@@ -112,7 +144,7 @@ export function fitLeague(
     teams.get(r.a)!.n++;
   }
 
-  const K = 5;
+  const K = 3;
   const avg = (homeAvg + awayAvg) / 2;
   for (let it = 0; it < 10; it++) {
     const acc = new Map(names.map((t) => [t, { gf: 0, ef: 0, ga: 0, ea: 0 }]));
@@ -158,7 +190,7 @@ export function scoreModel(fit: LeagueFit, home: string, away: string): ScoreMod
   const la = clamp(fit.awayAvg * a.att * h.def, 0.2, 4.5);
   const ph = poissonRow(lh);
   const pa = poissonRow(la);
-  const rho = -0.06; // Dixon-Coles low-score correction
+  const rho = -0.1; // Dixon-Coles low-score correction
   const tau = (i: number, j: number) => {
     if (i === 0 && j === 0) return 1 - lh * la * rho;
     if (i === 0 && j === 1) return 1 + lh * rho;
@@ -186,19 +218,23 @@ export function scoreModel(fit: LeagueFit, home: string, away: string): ScoreMod
 
 export type EloPoint = { date: string; elo: number };
 
+export const ELO_HOME = 50;
+
 export function eloRatings(all: Match[]) {
   const rating = new Map<string, number>();
   const history = new Map<string, EloPoint[]>();
   const sorted = [...all].sort((a, b) => a.date.localeCompare(b.date));
   for (const m of sorted) {
-    const base = 1600 - (LEAGUE_MAP[m.league].tier - 1) * 130;
+    const base = 1600 - (LEAGUE_MAP[m.league].tier - 1) * 180;
     const hk = `${countryOf(m.league)}|${m.home}`;
     const ak = `${countryOf(m.league)}|${m.away}`;
     const h = rating.get(hk) ?? base;
     const a = rating.get(ak) ?? base;
-    const exp = 1 / (1 + Math.pow(10, (a - h - 60) / 400));
-    const res = m.hg > m.ag ? 1 : m.hg === m.ag ? 0.5 : 0;
-    const delta = 20 * Math.max(1, Math.sqrt(Math.abs(m.hg - m.ag))) * (res - exp);
+    const exp = 1 / (1 + Math.pow(10, (a - h - ELO_HOME) / 400));
+    let res = m.hg > m.ag ? 1 : m.hg === m.ag ? 0.5 : 0;
+    // part of the reward is for dominating shots on target, not only the result
+    if (m.hst != null && m.ast != null) res = 0.7 * res + 0.3 * ((m.hst + 1) / (m.hst + m.ast + 2));
+    const delta = 25 * Math.max(1, Math.abs(m.hg - m.ag) ** 0.3) * (res - exp);
     rating.set(hk, h + delta);
     rating.set(ak, a - delta);
     for (const [k, v] of [[hk, h + delta], [ak, a - delta]] as const) {

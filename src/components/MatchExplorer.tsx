@@ -4,11 +4,14 @@ import { useState } from "react";
 import { LEAGUE_MAP, LEAGUES } from "@/lib/leagues";
 import { MatchCard, type CardData } from "./MatchCard";
 
+const PAGE = 12;
+
 export function MatchExplorer({ cards }: { cards: CardData[] }) {
   const [league, setLeague] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("time");
   const [day, setDay] = useState("");
+  const [shown, setShown] = useState(PAGE);
   const days = [...new Set(cards.map((c) => c.kickoff.slice(0, 10)))];
   const list = cards
     .filter((c) => (!league || c.league === league) && (!day || c.kickoff.startsWith(day)))
@@ -36,20 +39,25 @@ export function MatchExplorer({ cards }: { cards: CardData[] }) {
           <option value="goals">Most goals likely</option>
         </select>
       </div>
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className="chips mb-5 flex flex-wrap gap-2">
         {["", ...days].map((d) => (
           <button
-            key={d || "all"} onClick={() => setDay(d)}
-            className={`rounded-full px-3 py-1 text-xs font-bold ${day === d ? "bg-white text-slate-900" : "bg-white/5 text-slate-300"}`}
+            key={d || "all"} onClick={() => { setDay(d); setShown(PAGE); }}
+            className={`rounded-full px-3 py-1.5 text-xs font-bold ${day === d ? "chip-on" : "bg-white/5 text-slate-300"}`}
           >
             {d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : `All (${cards.length})`}
           </button>
         ))}
       </div>
       {list.length ? (
+        <>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((c, i) => <MatchCard key={c.id} m={c} delay={Math.min(i, 12) * 0.04} />)}
+          {list.slice(0, shown).map((c, i) => <MatchCard key={c.id} m={c} delay={Math.min(i % PAGE, 12) * 0.04} />)}
         </div>
+        {list.length > shown && (
+          <button className="btn-ghost mx-auto mt-5 flex" onClick={() => setShown(shown + PAGE)}>Show more ({list.length - shown} left)</button>
+        )}
+        </>
       ) : (
         <p className="card p-8 text-center text-slate-400">No matches for that filter.</p>
       )}

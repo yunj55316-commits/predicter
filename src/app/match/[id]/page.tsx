@@ -8,6 +8,7 @@ import { getTeamBook, type TeamBook } from "@/lib/espn";
 import { predictedScore } from "@/lib/insights";
 import { getAnalysis } from "@/lib/data";
 import { LEAGUE_MAP } from "@/lib/leagues";
+import { starNames } from "@/lib/stars";
 
 export default async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -42,8 +43,8 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
         </div>
         <div className="relative mt-4">
           <CutsceneButton
-            home={{ name: f.home, color: book[f.home]?.color ?? "#3b9dff" }}
-            away={{ name: f.away, color: book[f.away]?.color ?? "#facc15" }}
+            home={{ name: f.home, color: book[f.home]?.color ?? "#3b9dff", stars: starNames(a.players, f.home) }}
+            away={{ name: f.away, color: book[f.away]?.color ?? "#facc15", stars: starNames(a.players, f.away) }}
             score={predictedScore(p)} competition={league.name} chances={p.ours}
           />
         </div>

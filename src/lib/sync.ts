@@ -46,6 +46,11 @@ export function seasonCodes(now = new Date()): [string, string] {
   return [code(start - 1), code(start)];
 }
 
+/** Seasons downloaded for fitting: the current one and the two before it. */
+export function historyCodes(now = new Date()): string[] {
+  return [seasonCodes(new Date(now.getTime() - 365 * 86_400_000))[0], ...seasonCodes(now)];
+}
+
 function parseCsv(text: string): Record<string, string>[] {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) return [];
@@ -136,7 +141,7 @@ export async function getMeta<T>(key: string): Promise<T | null> {
 
 async function runSync(): Promise<SyncInfo> {
   const errors: string[] = [];
-  const jobs = LEAGUES.flatMap((l) => seasonCodes().map((season) => ({ league: l.code, season })));
+  const jobs = LEAGUES.flatMap((l) => historyCodes().map((season) => ({ league: l.code, season })));
   const results: (typeof matches.$inferInsert)[] = [];
 
   await pool(jobs, 8, async ({ league, season }) => {

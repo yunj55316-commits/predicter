@@ -80,7 +80,7 @@ export function reasoning(a: Analysis, p: Prediction): Thought[] {
     out.push({
       icon: "bank",
       title: "Checking the bookmakers",
-      text: `The market says ${pct(p.market.H)} / ${pct(p.market.D!)} / ${pct(p.market.A!)}. ${Math.abs(gap) < 0.04 ? "My model largely agrees." : gap > 0 ? `My model is more bullish than the market on the ${MARKET_LABEL[p.pick].toLowerCase()}.` : `The market is keener than my model on the ${MARKET_LABEL[p.pick].toLowerCase()}.`} The engines are then blended using weights learned from past results, with the market at ${pct(a.weights.market)}.`,
+      text: `The market says ${pct(p.market.H)} / ${pct(p.market.D!)} / ${pct(p.market.A!)}. ${Math.abs(gap) < 0.04 ? "My model largely agrees." : gap > 0 ? `My model is more bullish than the market on the ${MARKET_LABEL[p.pick].toLowerCase()}.` : `The market is keener than my model on the ${MARKET_LABEL[p.pick].toLowerCase()}.`} The engines are then blended using weights tuned on earlier seasons, with the market at ${pct(a.weights.market)}.`,
     });
   }
   const who = p.pick === "H" ? `${home} to win` : p.pick === "A" ? `${away} to win` : "a draw";
