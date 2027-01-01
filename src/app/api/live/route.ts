@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const league = params.get("league");
   try {
     if (league) {
-      if (!SLUGS[league]) return Response.json({ error: "Unknown league" }, { status: 400 });
+      if (!Object.hasOwn(SLUGS, league)) return Response.json({ error: "Unknown league" }, { status: 400 });
       return Response.json({ matches: await getBoard(league) });
     }
     const id = params.get("fixture");

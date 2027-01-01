@@ -5,7 +5,7 @@ import { LEAGUE_MAP, LEAGUES } from "@/lib/leagues";
 
 export default async function StatsPage({ searchParams }: { searchParams: Promise<{ league?: string }> }) {
   const q = (await searchParams).league ?? "E0";
-  const league = LEAGUE_MAP[q] ? q : "E0";
+  const league = Object.hasOwn(LEAGUE_MAP, q) ? q : "E0";
   const a = await getAnalysis();
   const table = leagueTeams(a, league)
     .map((t) => teamStats(a, league, t))
