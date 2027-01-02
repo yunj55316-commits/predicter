@@ -16,54 +16,44 @@ Open http://localhost:3000. The first visit downloads two seasons of results, so
 Hosting needs a Node server and Postgres; GitHub Pages cannot run it.
 
 ## Pages
-- **Dashboard** – fixture strip, predicted score, win probability, confidence and top factors, team comparison,
-  form and stats charts, key players, markets, league table, live updates, model performance, 3D cut scenes
-- **Live Scores**, **Transfers**, **Injury News**, **Settings**
-- **Matches** – every upcoming fixture; each opens a 3D match simulator, engine-by-engine view,
-  goal lines and extra markets, 3D scoreline chart, odds comparison, team and player stats
-- **Odds Scanner** – bookmaker prices against our fair odds
-- **Wins & Record** – walk-forward backtest, hit rate, profit/loss
-- **Engine** – current engine weights, accuracy of each engine, calibration chart
-- **Season Sim** – the rest of the season played 4,000 times (double round-robin leagues only)
-- **Team Stats**, **Players** (Premier League only), **Match Lab**
+- **Dashboard** – fixture strip, predicted score, win probability, confidence, team comparison, form, markets
+- **Live Tables** – points tables for 22 leagues (overall, home, away), checked every minute
+- **Team Scanner** – every club ranked by rating, attack, defence or points; each has a squad scan, player stats,
+  recent results, home/away splits and predictions for its next matches
+- **Player Analytics** – every squad in a league (ESPN); Premier League also has xG and injury news
+- **Live Scores** – all 22 leagues, with an in-play estimate that follows the score, clock and red cards
+- **Betting Insights** – value scanner, bookmaker margins, tightest markets, model-against-market gaps
+- **Matches**, **Model Insights**, **Wins & Record**, **Season Sim**, **League Stats**, **Transfers**,
+  **Injury News**, **Match Lab**, **Settings**
 
 ## How predictions work
-Seven engines each give home / draw / away chances:
+Engines: bookmaker consensus (Shin), Dixon-Coles goal model, shots-on-target model, Elo, pi-rating,
+form, home/away split and territory (shot and corner share). A learned ensemble (multinomial logistic
+regression, `src/lib/brain.ts`) combines them. Without bookmaker prices it also uses rest days, fixture
+load, finishing luck, division and expected goal totals.
 
-1. bookmaker consensus with the margin removed (Shin's method)
-2. time-weighted Dixon-Coles Poisson model (goals blended with shots on target and xG)
-3. the same fit driven only by shots on target
-4. Elo power rating
-5. pi-rating (separate home and away strength)
-6. form over the last eight matches
-7. home side's home record against the visitor's away record
+It was fitted on 2021-22 to 2024-25 and scored on 2025-26 to 2 January 2027, which it never saw
+(log loss, lower is better; hit rate):
 
-Blend weights are fixed and were tuned on 2023-24 and 2024-25, then checked on 2025-26 onwards
-(log loss, lower is better, about 11,000 matches):
+| Matches | previous blend | learned ensemble | bookmakers alone |
+|---|---|---|---|
+| Without prices (11,285) | 1.0120, 49.6% | 1.0085, 49.8% | – |
+| With prices (11,273) | 0.9983, 50.9% | 0.9976, 51.1% | 0.9980, 51.0% |
 
-| | before | after |
-|---|---|---|
-| Matches with bookmaker prices | 1.0008 | 0.9983 |
-| Matches without prices (goal model before, new blend after) | about 1.017-1.020 | 1.0121 |
+These are small gains. The gap to the bookmakers is too small to count as an edge.
 
-With prices, no blend beat the market on its own, so it carries 92% of the weight. Form and
-home/away split are shown for context and carry no weight. Three seasons of results are downloaded.
-
-The match simulator and cut scene are illustrations. Goal minutes, passing, player movements and
-named players in the animation are not predictions.
-
-Code: `src/lib/engines.ts` (engines and blend), `src/lib/sim.ts` (simulation and markets),
-`src/components/three/` (3D scenes; `players.ts` is the footballer model).
-
-## Read this before betting
-The model has not been shown to beat bookmaker prices. A higher hit rate on confident picks comes
-with shorter odds. Over/under picks are not backtested.
+Squad and player stats are shown for information; they do not feed the predictions.
+The in-play estimate is a simple time-remaining Poisson model and has not been backtested.
+The match simulator and cut scene are illustrations.
 
 ## Data
 - Results, fixtures and odds: football-data.co.uk. Odds are periodic snapshots, not live.
-- Players and injuries: Fantasy Premier League feed (unofficial).
-- Crests, live scores, match events, transfers and headlines: ESPN's public feed (unofficial, no key).
-  Club badges and player photos belong to their owners.
+- Live scores, standings, squads, player stats, crests, transfers: ESPN's public feed (unofficial, no key).
+- Premier League xG and injuries: Fantasy Premier League feed (unofficial).
 
-Check each source's terms before public or commercial use. Data refreshes when a visit finds it
-more than 3 hours old. 18+ only.
+Check each source's terms before public or commercial use. Results refresh when a visit finds them
+more than an hour old. Club badges and player photos belong to their owners. 18+ only.
+
+## Read this before betting
+The model has not been shown to beat bookmaker prices. A higher hit rate on confident picks comes
+with shorter odds. Over/under picks are not included in the profit backtest.

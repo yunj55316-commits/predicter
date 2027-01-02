@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { LiveMatch } from "@/lib/espn";
 import { Crest } from "./Crest";
+import { ProbBar } from "./ui";
+import { LEAGUE_MAP } from "@/lib/leagues";
 import { Icon } from "./icons";
 
 export function LiveBoard({ leagues }: { leagues: { code: string; name: string; matches: LiveMatch[] }[] }) {
-  const [code, setCode] = useState(leagues[0].code);
+  const [code, setCode] = useState((leagues.find((l) => l.matches.some((m) => m.state === "in")) ?? leagues[0]).code);
   const [data, setData] = useState<Record<string, LiveMatch[]>>(Object.fromEntries(leagues.map((l) => [l.code, l.matches])));
   const [goal, setGoal] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -54,7 +56,8 @@ export function LiveBoard({ leagues }: { leagues: { code: string; name: string; 
       <div className="chips flex flex-wrap gap-2">
         {leagues.map((l) => (
           <button key={l.code} onClick={() => setCode(l.code)} className={`chip ${l.code === code ? "chip-on" : ""}`}>
-            {l.name}
+            {LEAGUE_MAP[l.code].flag} {l.name}
+            {(data[l.code] ?? []).some((m) => m.state === "in") && <i className="live-dot ml-1.5 inline-block" />}
           </button>
         ))}
       </div>
@@ -75,6 +78,12 @@ export function LiveBoard({ leagues }: { leagues: { code: string; name: string; 
                 </div>
               ))}
             </div>
+            {m.forecast && (
+              <div className="mt-3 border-t border-white/10 pt-2">
+                <p className="mb-1 text-[11px] font-bold uppercase text-slate-500">{m.forecast.live ? "Live estimate of the final result" : "Pre-match prediction"}</p>
+                <ProbBar h={m.forecast.H} d={m.forecast.D} a={m.forecast.A} />
+              </div>
+            )}
             {m.events.length > 0 && (
               <>
                 <button onClick={() => setOpen(open === m.id ? null : m.id)} aria-expanded={open === m.id} className="mt-3 flex items-center gap-1 text-xs font-bold text-sky-300">

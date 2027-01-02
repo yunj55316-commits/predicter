@@ -3,13 +3,14 @@ import { fixtures, matches } from "@/db/schema";
 import { after, connection } from "next/server";
 import { LEAGUE_MAP } from "./leagues";
 import {
-  blend, countryOf, fitLeague, marketProbs, outcome, previousTiers, scoreModel, topOutcome,
+  countryOf, fitLeague, marketProbs, outcome, previousTiers, scoreModel, topOutcome,
   valueBets, VALUE_EDGE, type eloRatings, type LeagueFit, type Match, type Probs, type ScoreModel, type Value,
 } from "./model";
 import {
-  combine, ENGINES, eloProbs, formProbs, venueProbs, PRIOR_WEIGHTS, piProbs, scoreEngine, shotsHistory, teamKey, walkRatings,
+  combine, ENGINES, eloProbs, formProbs, venueProbs, PRIOR_WEIGHTS, NO_MARKET_WEIGHTS, piProbs, scoreEngine, shotsHistory, teamKey, walkRatings,
   type EngineProbs, type EngineScore, type FormState, type PiRating, type Sample, type Weights,
 } from "./engines";
+import { matchContext, overChance, territoryProbs, type Extra, type TeamLog } from "./brain";
 import { calibrate, fitLambdas, type Three } from "./sim";
 import { getMeta, seasonCodes, syncAll, type Player, type SyncInfo } from "./sync";
 
@@ -64,21 +65,33 @@ export type Analysis = {
   form: Map<string, FormState>;
   pi: Map<string, PiRating>;
   weights: Weights;
+  /** Influence of each engine when a match has no bookmaker price. */
+  noPriceWeights: Weights;
+  logs: Map<string, TeamLog[]>;
   atHome: Map<string, FormState>;
   onRoad: Map<string, FormState>;
   scores: EngineScore[];
 };
 
-type Context = Pick<Analysis, "fits" | "shotFits" | "elo" | "pi" | "form" | "weights" | "atHome" | "onRoad">;
+type Context = Pick<Analysis, "fits" | "shotFits" | "elo" | "pi" | "form" | "logs" | "atHome" | "onRoad">;
 
 export function predictPair(ctx: Context, fixture: Fixture): Prediction {
   const { league, home, away } = fixture;
   const score = scoreModel(ctx.fits.get(league)!, home, away);
-  const shots = scoreModel(ctx.shotFits.get(league)!, home, away).probs;
+  const shotModel = scoreModel(ctx.shotFits.get(league)!, home, away);
+  const shots = shotModel.probs;
   const market = marketProbs(fixture.odds);
   const hk = teamKey(league, home);
   const ak = teamKey(league, away);
+  const day = Date.parse(fixture.kickoff.toISOString().slice(0, 10));
+  const extra: Extra = {
+    context: matchContext(ctx.logs.get(hk) ?? [], ctx.logs.get(ak) ?? [], day),
+    tier: LEAGUE_MAP[league].tier,
+    goalsTotal: score.lh + score.la,
+    shotsTotal: shotModel.lh + shotModel.la,
+  };
   const engines: EngineProbs = {
+    dominance: territoryProbs(extra.context, extra.tier),
     market: market.H === undefined ? undefined : { H: market.H, D: market.D!, A: market.A! },
     goals: three(score.probs),
     shots: three(shots),
@@ -87,11 +100,11 @@ export function predictPair(ctx: Context, fixture: Fixture): Prediction {
     form: formProbs(ctx.form.get(hk) ?? [], ctx.form.get(ak) ?? []),
     venue: venueProbs(ctx.atHome.get(hk) ?? [], ctx.onRoad.get(ak) ?? []),
   };
-  const result = combine(engines, ctx.weights);
-  const ou = blend(score.probs, market);
-  const matrix = calibrate(score.matrix, result, ou.O);
+  const result = combine(engines, extra);
+  const over = overChance(score.probs.O, shots.O, extra, market.O);
+  const matrix = calibrate(score.matrix, result, over);
   const btts = matrix.reduce((s, r, i) => s + r.reduce((t, v, j) => t + (i && j ? v : 0), 0), 0);
-  const ours: Probs = { ...result, O: ou.O, U: ou.U, btts };
+  const ours: Probs = { ...result, O: over, U: 1 - over, btts };
   const values = valueBets(ours, fixture.odds);
   const pick = topOutcome(ours);
   let bi = 0, bj = 0;
@@ -121,7 +134,7 @@ const three = (p: Probs): Three => ({ H: p.H, D: p.D, A: p.A });
  * weights are fixed and were tuned on seasons before the one being tested.
  */
 function backtest(all: Match[], season: string, prevTier: Map<string, number>, ratings: ReturnType<typeof walkRatings>) {
-  type Row = { m: Match; week: number; engines: EngineProbs; model: Probs; market: Partial<Probs> };
+  type Row = { m: Match; week: number; engines: EngineProbs; extra: Extra; model: Probs; shotsOver: number; market: Partial<Probs> };
   const rowsOut: Row[] = [];
   const byLeague = Map.groupBy(all, (m) => m.league);
   for (const [league, rows] of byLeague) {
@@ -136,14 +149,20 @@ function backtest(all: Match[], season: string, prevTier: Map<string, number>, r
       const fit = fitLeague(league, history, cutoff, prevTier, names);
       const shotFit = fitLeague(league, shotsHistory(history), cutoff, prevTier, names);
       for (const m of group) {
-        const model = scoreModel(fit, m.home, m.away).probs;
+        const goalModel = scoreModel(fit, m.home, m.away);
+        const shotModel = scoreModel(shotFit, m.home, m.away);
+        const model = goalModel.probs;
         const market = marketProbs(m.odds);
         rowsOut.push({
-          m, week: w, model, market,
+          m, week: w, model, market, shotsOver: shotModel.probs.O,
+          extra: {
+            context: ratings.context.get(m.id)!, tier: LEAGUE_MAP[league].tier,
+            goalsTotal: goalModel.lh + goalModel.la, shotsTotal: shotModel.lh + shotModel.la,
+          },
           engines: {
             market: market.H === undefined ? undefined : { H: market.H, D: market.D!, A: market.A! },
             goals: three(model),
-            shots: three(scoreModel(shotFit, m.home, m.away).probs),
+            shots: three(shotModel.probs),
             ...ratings.before.get(m.id)!,
           },
         });
@@ -157,10 +176,10 @@ function backtest(all: Match[], season: string, prevTier: Map<string, number>, r
   const weights = PRIOR_WEIGHTS;
   const weeks = [...Map.groupBy(rowsOut, (r) => r.week)].sort((a, b) => a[0] - b[0]);
   for (const [, group] of weeks) {
-    for (const { m, engines, model, market } of group) {
-      const p = combine(engines, weights);
-      const ou = blend(model, market);
-      const ours: Probs = { ...p, O: ou.O, U: ou.U, btts: model.btts };
+    for (const { m, engines, extra, model, shotsOver, market } of group) {
+      const p = combine(engines, extra);
+      const over = overChance(model.O, shotsOver, extra, market.O);
+      const ours: Probs = { ...p, O: over, U: 1 - over, btts: model.btts };
       const pick = topOutcome(ours);
       const result = outcome(m.hg, m.ag);
       const v = valueBets(ours, m.odds).find(
@@ -188,7 +207,7 @@ function backtest(all: Match[], season: string, prevTier: Map<string, number>, r
     scoreEngine("ensemble", priced.map((x) => x.ens)),
     ...ENGINES.map((e) => scoreEngine(e.id, priced.map((x) => ({ p: x.s.engines[e.id]!, result: x.s.result })))),
   ];
-  return { settled: settled.sort((a, b) => b.date.localeCompare(a.date)), weights, scores };
+  return { settled: settled.sort((a, b) => b.date.localeCompare(a.date)), weights, noPriceWeights: NO_MARKET_WEIGHTS, scores };
 }
 
 type Base = Omit<Analysis, "predictions" | "info" | "players"> & {
@@ -223,6 +242,7 @@ async function build(key: string): Promise<Base> {
     form: ratings.form,
     atHome: ratings.atHome,
     onRoad: ratings.onRoad,
+    logs: ratings.logs,
     ...backtest(all, season, prevTier, ratings),
     fixtures: upcoming,
     players: players ?? [],
@@ -240,7 +260,7 @@ export async function getAnalysis(): Promise<Analysis> {
     } catch (e) {
       console.error("Initial sync failed", e);
     }
-  } else if (Date.now() - Date.parse(info.syncedAt) > 3 * 3600_000) {
+  } else if (Date.now() - Date.parse(info.syncedAt) > 3600_000) {
     after(() => syncAll().catch((e) => console.error("Background sync failed", e)));
   }
   const key = info?.syncedAt ?? "empty";

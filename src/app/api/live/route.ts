@@ -2,6 +2,8 @@ import { db } from "@/db";
 import { fixtures } from "@/db/schema";
 import { findEvent, getBoard, getSummary, SLUGS, type LiveMatch } from "@/lib/espn";
 import { eq } from "drizzle-orm";
+import { getAnalysis } from "@/lib/data";
+import { withForecasts } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,9 @@ export async function GET(req: Request) {
   try {
     if (league) {
       if (!Object.hasOwn(SLUGS, league)) return Response.json({ error: "Unknown league" }, { status: 400 });
-      return Response.json({ matches: await getBoard(league) });
+      const board = await getBoard(league);
+      const matches = await getAnalysis().then((a) => withForecasts(a, league, board)).catch(() => board);
+      return Response.json({ matches });
     }
     const id = params.get("fixture");
     const [fixture] = id ? await db.select().from(fixtures).where(eq(fixtures.id, id)) : [];

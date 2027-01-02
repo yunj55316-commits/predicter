@@ -1,3 +1,4 @@
+import { AutoRefresh } from "@/components/AutoRefresh";
 import Link from "next/link";
 import { FormChart, LiveUpdates, PlayerPhoto, Ring, StatTabs, Tabs } from "@/components/dashboard/widgets";
 import { Lines } from "@/components/charts";
@@ -315,6 +316,7 @@ async function MatchDashboard({ a, p, list, query }: { a: Analysis; p: Predictio
 
   return (
     <div className="space-y-3">
+      <AutoRefresh seconds={180} />
       <h1 className="sr-only">Football Intelligence Centre dashboard</h1>
       {list.length > 0 && (
         <nav aria-label="Featured fixtures" className="flex gap-2.5 overflow-x-auto pb-1">
@@ -386,7 +388,7 @@ async function MatchDashboard({ a, p, list, query }: { a: Analysis; p: Predictio
               <div className="hero-actions mt-4">
                 <CutsceneButton {...cut} />
                 <Link href={`/match/${p.fixture.id}`} className="btn-ghost"><Icon name="play" /> <span className="sm:hidden">Full analysis</span><span className="hidden sm:inline">3D simulator & full analysis</span></Link>
-                <Intro captions={[`${a.matches.length.toLocaleString("en-GB")} results analysed`, "Seven engines. One call.", `${a.predictions.length} matches on the board`, "Analyse • Predict • Win"]} />
+                <Intro captions={[`${a.matches.length.toLocaleString("en-GB")} results analysed`, "Eight engines. One call.", `${a.predictions.length} matches on the board`, "Analyse • Predict • Win"]} />
               </div>
             </div>
           </section>

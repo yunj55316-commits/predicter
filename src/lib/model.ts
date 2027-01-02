@@ -67,14 +67,6 @@ export function marketProbs(o: OddsMap): Partial<Probs> {
   return out;
 }
 
-export const MODEL_WEIGHT = 0.25;
-
-export function blend(model: Probs, market: Partial<Probs>): Probs {
-  const mix = (k: Market) =>
-    market[k] === undefined ? model[k] : MODEL_WEIGHT * model[k] + (1 - MODEL_WEIGHT) * market[k]!;
-  return { H: mix("H"), D: mix("D"), A: mix("A"), O: mix("O"), U: mix("U"), btts: model.btts };
-}
-
 export type Strength = { att: number; def: number; n: number };
 export type LeagueFit = { homeAvg: number; awayAvg: number; teams: Map<string, Strength> };
 

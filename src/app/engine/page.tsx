@@ -1,7 +1,7 @@
 import { Calibration, Gauge } from "@/components/charts";
 import { Empty, PageTitle, Panel, Title, pct } from "@/components/ui";
 import { getAnalysis } from "@/lib/data";
-import { ENGINES } from "@/lib/engines";
+import { CONTEXT_SHARE, ENGINES } from "@/lib/engines";
 
 export default async function EnginePage() {
   const a = await getAnalysis();
@@ -27,10 +27,10 @@ export default async function EnginePage() {
 
   return (
     <div className="space-y-4">
-      <PageTitle kicker="Prediction engine" title="Seven engines, one call" sub="Each engine predicts every match on its own. Blend weights were tuned on the 2023-25 seasons and checked on later ones. Priced matches lean on the bookmaker consensus because nothing beat it." />
+      <PageTitle kicker="Prediction engine" title="Eight engines, one call" sub="Each engine predicts every match on its own. A learned ensemble, trained on 2021-22 to 2024-25 and scored on later matches it never saw, combines them. Priced matches lean on the bookmaker consensus because it is the strongest single signal." />
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <Panel title={<Title icon="cpu">Current weights</Title>} sub="How much each engine counts today">
+        <Panel title={<Title icon="cpu">Engine influence</Title>} sub="Share of the signal: with bookmaker prices / without">
           <div className="mb-4 flex h-5 overflow-hidden rounded-full">
             {ENGINES.map((e) => <div key={e.id} className="grow h-full" style={{ width: pct(a.weights[e.id], 2), background: e.color }} />)}
           </div>
@@ -41,9 +41,10 @@ export default async function EnginePage() {
                 <p className="text-sm font-bold text-white">{e.name}</p>
                 <p className="text-xs text-slate-500">{e.desc}</p>
               </div>
-              <b className="tabular-nums">{pct(a.weights[e.id], 1)}</b>
+              <b className="whitespace-nowrap tabular-nums">{pct(a.weights[e.id])} <span className="text-slate-500">/ {pct(a.noPriceWeights[e.id])}</span></b>
             </div>
           ))}
+          <p className="border-t border-white/5 pt-2 text-xs text-slate-400">Without prices, a further {pct(CONTEXT_SHARE)} comes from rest days, fixture load, finishing luck, division and expected goal totals.</p>
         </Panel>
         <Panel title={<Title icon="target">Final blend, tested</Title>} sub={`${ens.n} matches with bookmaker prices`}>
           <div className="grid grid-cols-2 gap-4">
@@ -57,6 +58,19 @@ export default async function EnginePage() {
           </p>
         </Panel>
       </div>
+
+      <Panel title={<Title icon="check">Upgrade check</Title>} sub="Matches from 2025-26 to 2 January 2027, none used in training. Log loss: lower is better.">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[420px] text-sm tabular-nums">
+            <thead className="text-xs uppercase text-slate-500"><tr><th className="text-left">Test</th><th>Previous blend</th><th>Learned ensemble</th><th>Bookmakers alone</th></tr></thead>
+            <tbody className="text-center text-slate-200">
+              <tr className="border-t border-white/5"><td className="py-2 text-left">No prices (11,285)</td><td>1.0120 · 49.6%</td><td className="font-bold text-emerald-300">1.0085 · 49.8%</td><td>–</td></tr>
+              <tr className="border-t border-white/5"><td className="py-2 text-left">With prices (11,273)</td><td>0.9983 · 50.9%</td><td className="font-bold text-emerald-300">0.9976 · 51.1%</td><td>0.9980 · 51.0%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-slate-400">The gains are small. Against bookmakers the difference is too small to count as an edge.</p>
+      </Panel>
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
         <Panel title={<Title icon="trophy">Engine league table</Title>} sub="Same matches for all. Log loss and Brier score: lower is better.">

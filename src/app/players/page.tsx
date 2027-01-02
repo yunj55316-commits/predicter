@@ -1,18 +1,32 @@
 import { Crest } from "@/components/Crest";
+import { LeagueChips } from "@/components/LeagueChips";
+import { SquadTable } from "@/components/SquadTable";
 import { PlayerPhoto } from "@/components/dashboard/widgets";
 import { PlayersTable } from "@/components/PlayersTable";
 import { Empty, PageTitle, Panel } from "@/components/ui";
 import { getAnalysis } from "@/lib/data";
+import { LEAGUE_MAP } from "@/lib/leagues";
+import { leaguePlayers } from "@/lib/teams";
 
-export default async function PlayersPage() {
+export default async function PlayersPage({ searchParams }: { searchParams: Promise<{ league?: string }> }) {
+  const q = (await searchParams).league ?? "E0";
+  const league = Object.hasOwn(LEAGUE_MAP, q) ? q : "E0";
   const a = await getAnalysis();
+  const all = await leaguePlayers(a, league).catch(() => ({ players: [], teams: 0, failed: 0 }));
   const out = a.players.filter((p) => p.status !== "a" && p.minutes > 450 && p.news).sort((x, y) => y.minutes - x.minutes).slice(0, 30);
   const stars = [...a.players].sort((x, y) => y.goals + y.assists - (x.goals + x.assists) || y.xg - x.xg).slice(0, 4);
   const top = Math.max(1, ...stars.map((p) => p.goals + p.assists));
   return (
     <>
-      <PageTitle kicker="Players" title="Premier League player stats" sub="Goals, assists, expected goals and injury news. Player data is only available for the Premier League from this free source." />
-      {a.players.length ? (
+      <PageTitle kicker="Players" title={`${LEAGUE_MAP[league].name} player stats`} sub="Every squad in the league, scanned from ESPN and refreshed every 15 minutes. The Premier League also has expected goals and injury news." />
+      <LeagueChips path="/players" current={league} />
+      {all.players.length ? (
+        <div className="mb-4">
+          <p className="mb-2 text-xs text-slate-400">{all.players.length} players from {all.teams} squads{all.failed ? ` · ${all.failed} squads did not load` : ""}. Tap a column to rank by it.</p>
+          <SquadTable key={league} players={all.players.filter((p) => p.apps > 0)} league={league} sortBy="goals" />
+        </div>
+      ) : <Empty text="Squad feed unavailable for this league right now." />}
+      {league !== "E0" ? null : a.players.length ? (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {stars.map((p, i) => (

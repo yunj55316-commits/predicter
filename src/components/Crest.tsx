@@ -17,7 +17,7 @@ function hue(s: string) {
 
 /** Real club badge when we have one, coloured initials when we do not. */
 export function Crest({ name, size = 36, src, className = "" }: { name: string; size?: number; src?: string; className?: string }) {
-  const url = useContext(Book)[name]?.logo ?? src;
+  const url = useContext(Book)[name]?.logo || src;
   const [broken, setBroken] = useState(false);
   if (url && !broken) {
     const small = url.replace("https://a.espncdn.com/i/", "https://a.espncdn.com/combiner/i?img=/i/");

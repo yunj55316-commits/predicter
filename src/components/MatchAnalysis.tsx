@@ -73,7 +73,7 @@ export function MatchAnalysis({ a, p }: { a: Analysis; p: Prediction }) {
         </Panel>
       </div>
 
-      <Panel title={<Title icon="cpu">Engine room</Title>} sub={`${Math.round(p.agreement * 100)}% of engines agree with the pick. The percentage on each row is how much that engine counts in the blend.`}>
+      <Panel title={<Title icon="cpu">Engine room</Title>} sub={`${Math.round(p.agreement * 100)}% of engines agree with the pick. Influence is each engine's share of the learned blend for this kind of match.`}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {ENGINES.map((e, i) => {
             const v = p.engines[e.id];
@@ -81,7 +81,7 @@ export function MatchAnalysis({ a, p }: { a: Analysis; p: Prediction }) {
               <div key={e.id} className="rise spot rounded-xl border border-white/10 bg-white/5 p-3" style={{ animationDelay: `${i * 0.08}s` }}>
                 <div className="flex items-center justify-between gap-2 text-sm font-bold">
                   <span style={{ color: e.color }}>● {e.name}</span>
-                  <span className="text-xs text-slate-400">{v ? `weight ${pct(a.weights[e.id])}` : "no prices"}</span>
+                  <span className="text-xs text-slate-400">{v ? `influence ${pct((p.engines.market ? a.weights : a.noPriceWeights)[e.id])}` : "no prices"}</span>
                 </div>
                 <p className="mb-2 mt-1 min-h-8 text-xs text-slate-500">{e.desc}</p>
                 {v ? <ProbBar h={v.H} d={v.D} a={v.A} /> : <p className="text-xs text-slate-500">Left out of this blend.</p>}

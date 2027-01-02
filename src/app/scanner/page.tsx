@@ -1,3 +1,5 @@
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { MarketAnalysis } from "@/components/MarketAnalysis";
 import { Scanner, type ScanRow } from "@/components/Scanner";
 import { LocalTime } from "@/components/live";
 import { Empty, PageTitle } from "@/components/ui";
@@ -30,6 +32,7 @@ export default async function ScannerPage() {
   );
   return (
     <>
+      <AutoRefresh seconds={120} />
       <PageTitle kicker="Odds scanner" title="Their odds vs our odds" sub="Every upcoming price checked against our probability. Edge = our chance × best odds − 1. A positive edge means we think the price is generous, not that the bet will win." />
       {s.bets > 0 && (
         <p className="mb-2 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-2 text-sm text-rose-200">
@@ -42,6 +45,7 @@ export default async function ScannerPage() {
           Odds snapshot taken <LocalTime iso={a.info.oddsUpdated} /> by football-data.co.uk. These are not live prices; confirm with the bookmaker.
         </p>
       )}
+      <MarketAnalysis predictions={a.predictions.filter((p) => p.fixture.kickoff.getTime() > now)} />
       {rows.length ? <Scanner rows={rows} /> : <Empty text="No priced fixtures available right now." />}
     </>
   );

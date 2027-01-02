@@ -11,7 +11,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   icons: { icon: "/icon.svg" },
   title: "Football Intelligence Centre — Predictions, Live Scores & Stats",
-  description: "Seven-engine match predictions, live scores, crests, odds, player analytics and an honest track record.",
+  description: "Eight-engine match predictions, live tables, squads, live scores, crests, odds, player analytics and an honest track record.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#050b24" };

@@ -22,7 +22,7 @@ const g = globalThis as typeof globalThis & { __espn?: Cache; __crests?: Promise
 const cache: Cache = (g.__espn ??= new Map());
 
 /** Single-flight in-memory cache so many visitors cost one upstream request. */
-function cached<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T> {
+export function cached<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.value as Promise<T>;
   const value = load().catch((e) => {
@@ -33,7 +33,7 @@ function cached<T>(key: string, ttl: number, load: () => Promise<T>): Promise<T>
   return value;
 }
 
-async function getJson<T>(url: string, timeout = 9000): Promise<T> {
+export async function getJson<T>(url: string, timeout = 9000): Promise<T> {
   const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return (await res.json()) as T;
@@ -48,7 +48,7 @@ const ALIASES: Record<string, string> = {
   "Boston Utd": "Boston United", "Ath Bilbao": "Athletic Club", "Ath Madrid": "Atlético Madrid",
   "Sociedad": "Real Sociedad", "Betis": "Real Betis", "Celta": "Celta Vigo", "Espanol": "Espanyol",
   "Vallecano": "Rayo Vallecano", "La Coruna": "Deportivo", "Santander": "Racing Santander",
-  "Sp Gijon": "Sporting Gijón", "Sociedad B": "Real Sociedad B", "Celta B": "Celta Fortuna",
+  "Sp Gijon": "Sporting Gijón", "Sociedad B": "Real Sociedad II", "Celta B": "Celta Fortuna",
   "Inter": "Internazionale", "Milan": "AC Milan", "Roma": "AS Roma", "Verona": "Hellas Verona",
   "Ein Frankfurt": "Eintracht Frankfurt", "FC Koln": "FC Cologne", "M'gladbach": "Borussia Mönchengladbach",
   "Dortmund": "Borussia Dortmund", "Leverkusen": "Bayer Leverkusen", "Mainz": "Mainz", "Paris SG": "Paris Saint-Germain",
@@ -57,7 +57,9 @@ const ALIASES: Record<string, string> = {
   "St. Gilloise": "Union St.-Gilloise", "Oud-Heverlee Leuven": "OH Leuven", "Waregem": "Zulte-Waregem",
   "Beveren": "Waasland-Beveren", "Genk": "Racing Genk", "Buyuksehyr": "Istanbul Basaksehir", "Goztep": "Goztepe",
   "Olympiakos": "Olympiacos", "Dundee": "Dundee", "Raith Rvs": "Raith Rovers", "Inverness C": "Inverness CT",
-  "Queen of Sth": "Queen of the South", "Wealdstone": "Wealdstone", "QPR": "Queens Park Rangers",
+  "Queen of Sth": "Queen of the South", "Airdrie Utd": "Airdrieonians", "Elgin": "Elgin City", "Spartans": "Spartans FC",
+  "Asteras Tripolis": "Asteras Tripoli", "Levadeiakos": "Levadiakos", "Amedspor": "Amed SFK", "Erzurumspor": "Erzurum BB",
+  "St Truiden": "Sint-Truidense", "Wealdstone": "Wealdstone", "QPR": "Queens Park Rangers",
 };
 
 const STOP = new Set(["fc", "afc", "cf", "sc", "ac", "as", "sv", "ssc", "us", "cd", "ud", "rc", "de", "club", "calcio", "1", "04", "05", "07"]);
@@ -87,7 +89,7 @@ function findTeam(name: string, list: EspnTeam[]): EspnTeam | undefined {
   return loose.length === 1 ? loose[0] : undefined;
 }
 
-async function leagueTeamList(code: string): Promise<EspnTeam[]> {
+export async function leagueTeamList(code: string): Promise<EspnTeam[]> {
   const j = await getJson<{ sports: { leagues: { teams: { team: EspnTeam }[] }[] }[] }>(`${SITE}/${SLUGS[code]}/teams?limit=100`);
   return j.sports[0].leagues[0].teams.map((t) => t.team);
 }
@@ -111,9 +113,9 @@ async function buildTeamBook(): Promise<TeamBook> {
     for (const code of codes) {
       const t = findTeam(name, lists.get(code) ?? []);
       const logo = t?.logos?.[0]?.href ?? t?.logo;
-      if (t && logo) {
+      if (t) {
         const pale = !t.color || ["ffffff", "000000"].includes(t.color.toLowerCase());
-        book[name] = { logo, color: `#${(pale ? t.alternateColor : t.color) ?? "3b82f6"}`, espnId: t.id };
+        book[name] = { logo: logo ?? "", color: `#${(pale ? t.alternateColor : t.color) ?? "3b82f6"}`, espnId: t.id };
         break;
       }
     }
@@ -123,7 +125,7 @@ async function buildTeamBook(): Promise<TeamBook> {
 
 /** Crests and club colours keyed by our team names. Stored in the database and refreshed weekly. */
 export async function getTeamBook(): Promise<TeamBook> {
-  const [row] = await db.select().from(meta).where(eq(meta.key, "teambook"));
+  const [row] = await db.select().from(meta).where(eq(meta.key, "teambook2"));
   const stored = row?.value as TeamBook | undefined;
   const fresh = row && Date.now() - row.updatedAt.getTime() < 7 * 86_400_000;
   if (fresh) return stored!;
@@ -132,7 +134,7 @@ export async function getTeamBook(): Promise<TeamBook> {
       if (Object.keys(book).length > 50) {
         await db
           .insert(meta)
-          .values({ key: "teambook", value: book, updatedAt: new Date() })
+          .values({ key: "teambook2", value: book, updatedAt: new Date() })
           .onConflictDoUpdate({ target: meta.key, set: { value: book, updatedAt: new Date() } });
       }
       return book;
@@ -145,11 +147,13 @@ export async function getTeamBook(): Promise<TeamBook> {
 
 /* ---------------- live scores ---------------- */
 
-export type LiveEvent = { minute: string; kind: "goal" | "yellow" | "red" | "sub" | "info"; title: string; detail: string };
-export type LiveSide = { name: string; logo: string; color: string; score: number };
+export type LiveEvent = { minute: string; kind: "goal" | "yellow" | "red" | "sub" | "info"; side?: "home" | "away"; title: string; detail: string };
+export type LiveSide = { id: string; name: string; logo: string; color: string; score: number };
 export type LiveMatch = {
   id: string; league: string; date: string; state: "pre" | "in" | "post"; clock: string;
   home: LiveSide; away: LiveSide; events: LiveEvent[];
+  /** Our model's view, added by lib/forecast. */
+  forecast?: { H: number; D: number; A: number; live: boolean };
 };
 
 type Competitor = { homeAway: "home" | "away"; score?: string; team: EspnTeam };
@@ -169,7 +173,7 @@ type Board = {
 };
 
 export function getBoard(code: string, date?: string): Promise<LiveMatch[]> {
-  const query = date ? `?dates=${date}` : "";
+  const query = date ? `?dates=${date}&limit=200` : "";
   return cached(`board:${code}:${date ?? ""}`, 25_000, async () => {
     const j = await getJson<Board>(`${SITE}/${SLUGS[code]}/scoreboard${query}`);
     return (j.events ?? []).map((e): LiveMatch => {
@@ -177,7 +181,7 @@ export function getBoard(code: string, date?: string): Promise<LiveMatch[]> {
       const side = (where: "home" | "away"): LiveSide => {
         const x = c.competitors.find((t) => t.homeAway === where)!;
         return {
-          name: x.team.shortDisplayName, logo: x.team.logo ?? "",
+          id: x.team.id, name: x.team.shortDisplayName, logo: x.team.logo ?? "",
           color: `#${x.team.color ?? "3b82f6"}`, score: Number(x.score ?? 0),
         };
       };
@@ -188,6 +192,7 @@ export function getBoard(code: string, date?: string): Promise<LiveMatch[]> {
         home: side("home"), away: side("away"),
         events: (c.details ?? []).map((d) => ({
           minute: d.clock.displayValue,
+          side: c.competitors.find((t) => t.team.id === d.team?.id)?.homeAway,
           kind: d.scoringPlay ? "goal" : d.redCard ? "red" : d.yellowCard ? "yellow" : "info",
           title: d.scoringPlay
             ? `Goal ${teamName(d.team?.id)}${d.ownGoal ? " (own goal)" : d.penaltyKick ? " (pen)" : ""}`
@@ -205,7 +210,7 @@ export async function findEvent(code: string, home: string, away: string, kickof
   const date = kickoff.toISOString().slice(0, 10).replaceAll("-", "");
   const board = await getBoard(code, date).catch(() => []);
   const same = (ours: string, theirs: LiveSide) =>
-    (!!book[ours] && theirs.logo === book[ours].logo) || normName(ours) === normName(theirs.name);
+    (!!book[ours] && (theirs.id === book[ours].espnId || (!!theirs.logo && theirs.logo === book[ours].logo))) || normName(ours) === normName(theirs.name);
   return board.find((m) => same(home, m.home) || same(away, m.away)) ?? null;
 }
 

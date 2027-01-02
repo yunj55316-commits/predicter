@@ -9,9 +9,11 @@ import { LocalTime, RefreshButton } from "./live";
 const NAV = [
   ["/", "Dashboard", "dashboard"],
   ["/matches", "Match Predictor", "ball"],
+  ["/tables", "Live Tables", "table"],
+  ["/teams", "Team Scanner", "scan"],
   ["/players", "Player Analytics", "users"],
   ["/live", "Live Scores", "live"],
-  ["/stats", "League Stats", "table"],
+  ["/stats", "League Stats", "form"],
   ["/transfers", "Transfers", "transfer"],
   ["/injuries", "Injury News", "medical"],
   ["/scanner", "Betting Insights", "coin"],
@@ -70,7 +72,7 @@ const TABS = [
   ["/", "Home", "dashboard"],
   ["/matches", "Matches", "ball"],
   ["/live", "Live", "live"],
-  ["/record", "Record", "trophy"],
+  ["/tables", "Tables", "table"],
 ];
 
 function TabBar({ more }: { more: () => void }) {
